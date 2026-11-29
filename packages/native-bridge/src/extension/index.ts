@@ -44,7 +44,8 @@ export class BridgeClient {
   /** lastError: pass () => chrome.runtime.lastError?.message, read when the port disconnects. */
   constructor(connect: ConnectNative, options: { timeoutMs?: number; lastError?: () => string | undefined } = {}) {
     this.#connect = connect;
-    this.#timeoutMs = options.timeoutMs ?? 30_000;
+    // Longer than the host's launch wait (20 s by default), so a slow app start is not reported as a failure.
+    this.#timeoutMs = options.timeoutMs ?? 45_000;
     this.#lastError = options.lastError ?? (() => undefined);
   }
 
