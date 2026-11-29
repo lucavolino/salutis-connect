@@ -5,7 +5,15 @@ import { activePortals } from '../lib/connectors';
 import type { ToBackground } from '../lib/messages';
 
 export default defineBackground(() => {
-  const bridge = new BridgeClient((name) => browser.runtime.connectNative(name) as unknown as PortLike);
+  const bridge = new BridgeClient((name) => browser.runtime.connectNative(name) as unknown as PortLike, {
+    lastError: () => browser.runtime.lastError?.message,
+  });
+
+  // Say hello when the extension starts, so Salutis can show it as connected.
+  // A hello never opens Salutis: only an import does.
+  const greet = () => void bridge.hello().catch(() => {});
+  browser.runtime.onStartup.addListener(greet);
+  greet();
 
   // ── Smart Import: content scripts only on the portals declared by connectors ──
   async function registerPortalScripts() {
@@ -16,7 +24,10 @@ export default defineBackground(() => {
       { id: 'portal', matches, js: ['content-scripts/content.js'], runAt: 'document_idle', persistAcrossSessions: true },
     ]);
   }
-  browser.runtime.onInstalled.addListener(() => void registerPortalScripts());
+  browser.runtime.onInstalled.addListener(() => {
+    void registerPortalScripts();
+    greet();
+  });
 
   // ── Messages from content scripts and popup ──
   browser.runtime.onMessage.addListener((raw: unknown, sender, sendResponse) => {
@@ -28,9 +39,9 @@ export default defineBackground(() => {
         case 'hello': {
           try {
             const r = await bridge.hello();
-            sendResponse(r.type === 'hello' ? { reachable: true, receiver: r.receiver } : { reachable: false });
-          } catch {
-            sendResponse({ reachable: false });
+            sendResponse(r.type === 'hello' ? { reachable: true, receiver: r.receiver } : { reachable: false, hostMissing: false });
+          } catch (e) {
+            sendResponse({ reachable: false, hostMissing: e instanceof BridgeUnavailableError && e.reason === 'host-missing' });
           }
           return;
         }

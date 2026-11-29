@@ -31,9 +31,18 @@ export async function waitForSocket(
 
 export type Spawner = (command: string, args: string[]) => void;
 
+/**
+ * The host often runs inside the app's own Electron binary with
+ * ELECTRON_RUN_AS_NODE=1. Passing that on would start the app as plain Node.
+ */
+export function launchEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const { ELECTRON_RUN_AS_NODE: _drop, ...rest } = env;
+  return rest;
+}
+
 /** Starts the receiver detached, so it outlives the host (which the browser may kill at any time). */
 export const defaultSpawner: Spawner = (command, args) => {
-  const child = spawn(command, args, { detached: true, stdio: 'ignore', windowsHide: true });
+  const child = spawn(command, args, { detached: true, stdio: 'ignore', windowsHide: true, env: launchEnv() });
   child.on('error', () => {});
   child.unref();
 };

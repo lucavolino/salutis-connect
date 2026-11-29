@@ -20,7 +20,11 @@
   "bin": {
     "salutis-connect-host": "./dist/host/bin.js"
   },
-  "files": ["dist", "manifests"],
+  "files": [
+    "dist",
+    "manifests",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsc -b"
   },

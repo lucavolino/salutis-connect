@@ -51,6 +51,9 @@ describe('matchesPattern', () => {
   it('matches the exact host and path', () => {
     expect(matchesPattern('https://fse.example.it/documenti*', page)).toBe(true);
   });
+  it('matches any port when the pattern has none, like Chrome', () => {
+    expect(matchesPattern('https://fse-test.localhost/*', new URL('https://fse-test.localhost:4319/documenti'))).toBe(true);
+  });
   it('does not match a look-alike host', () => {
     expect(matchesPattern('https://fse.example.it/*', new URL('https://fse.example.it.evil.com/'))).toBe(false);
   });

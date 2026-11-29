@@ -16,7 +16,10 @@
     "validate:connectors": "vitest run scripts",
     "compat:table": "tsc -b && tsx scripts/compat-table.ts",
     "test:e2e": "playwright test",
-    "build:e2e": "tsc -b && pnpm --filter @salutis-connect/fse-extension exec wxt build --mode production && CONNECT_E2E=1 pnpm --filter @salutis-connect/fse-extension exec wxt build"
+    "build:e2e": "tsc -b && pnpm --filter @salutis-connect/fse-extension exec wxt build --mode production && CONNECT_E2E=1 pnpm --filter @salutis-connect/fse-extension exec wxt build",
+    "pack:vendor": "sh scripts/pack-vendor.sh",
+    "dev:portal": "node tools/dev-portal/server.mjs",
+    "build:dev": "tsc -b && CONNECT_DEV=1 pnpm --filter @salutis-connect/fse-extension exec wxt build"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

@@ -12,7 +12,7 @@ export type FromBackground<T extends ToBackground['type']> = T extends 'import'
   : T extends 'status'
     ? { imported: string[] | null }
     : T extends 'hello'
-      ? { reachable: boolean; receiver?: { name: string; version: string } }
+      ? { reachable: boolean; hostMissing?: boolean; receiver?: { name: string; version: string } }
       : void;
 
 /** Background → content script, while an import is still running. Keyed by the document hash. */

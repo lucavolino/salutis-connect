@@ -1,0 +1,5 @@
+{
+  "note": "Public key only. Gives unpacked/dev builds a fixed extension ID so the native host can allow it. Not used for Chrome Web Store builds; there is no private key.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0iMeDSLD4DNQ6AVfWgyBY646iwJ2WYVd6b7qSQgBCBUn1Ic7gI0x+k+QmgHrw+kqBXoyWFVJ9p7hfhpLonU4jp/g7YrNfJnWV6N0xaOGDP+45bRhWkhy+t55xV4WJwBF5UXj4fdiMJG4BqV6RCE/KnQcl5gr8uKSMbh7DMvSUgs+por0IoEGHDf3d/YmbgK/hyTuobDBKe/llGMMg2HxUOsr7j7vbuygHvf/DXky6sp5PgFc6zkglfLdPbzU06F7wXH3MGCwkMy82VslscU5tdSw1Ubb2PpOTN2vT7EiK5huqmOxSSLSCjBjU+WnrUGQOVjRvGs7l8TcYE/CNsENXwIDAQAB",
+  "id": "cdkjpjkiebnfplafbjpbihjildcgodhn"
+}

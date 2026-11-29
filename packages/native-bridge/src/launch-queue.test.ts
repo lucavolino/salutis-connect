@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { HostConfig, launchCommandFor, loadHostConfig, writeHostConfig } from './host/config.js';
-import { launchReceiver, waitForSocket } from './host/launcher.js';
+import { launchEnv, launchReceiver, waitForSocket } from './host/launcher.js';
 import { QueueFullError, enqueue, listQueue, readQueued } from './host/queue.js';
 import { BridgeClient, type PortLike } from './extension/index.js';
 
@@ -46,6 +46,9 @@ describe('launcher', () => {
     const config = HostConfig.parse({ launch: { command: '/opt/Salutis/salutis', args: ['--connect-launch'], timeoutMs: 1000 } });
     expect(await launchReceiver(config, path.join(tmp(), 'none.sock'), { spawner, intervalMs: 50 })).toBe(false);
     expect(spawner).toHaveBeenCalledWith('/opt/Salutis/salutis', ['--connect-launch']);
+  });
+  it('does not pass ELECTRON_RUN_AS_NODE on to the app it starts', () => {
+    expect(launchEnv({ ELECTRON_RUN_AS_NODE: '1', HOME: '/h' })).toEqual({ HOME: '/h' });
   });
   it('waitForSocket gives up after the timeout', async () => {
     const start = Date.now();

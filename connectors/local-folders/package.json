@@ -9,7 +9,11 @@
       "default": "./dist/index.js"
     }
   },
-  "files": ["dist", "connector.json"],
+  "files": [
+    "dist",
+    "connector.json",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsc -b"
   },

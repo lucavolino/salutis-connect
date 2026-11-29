@@ -3,7 +3,7 @@
   import type { CompatibilityReport } from '@salutis-connect/security';
   import { activePortals, manifests } from '../../lib/connectors';
 
-  let salutis = $state<{ reachable: boolean; receiver?: { name: string; version: string } } | null>(null);
+  let salutis = $state<{ reachable: boolean; hostMissing?: boolean; receiver?: { name: string; version: string } } | null>(null);
   let universal = $state(false);
   let report = $state<CompatibilityReport | null>(null);
   let reportError = $state<string | null>(null);
@@ -72,10 +72,18 @@
         Verifica di Salutis in corso…
       {:else if salutis.reachable}
         Collegato a {salutis.receiver?.name ?? 'Salutis'}
+      {:else if salutis.hostMissing}
+        Serve Salutis Desktop su questo computer
       {:else}
-        Salutis non è aperto su questo computer
+        Salutis è chiuso: si aprirà quando importi un documento
       {/if}
     </p>
+    {#if salutis?.hostMissing}
+      <p class="muted">
+        L'estensione porta i documenti in Salutis Desktop, che li conserva sul tuo computer.
+        <a href="https://salutis.app" target="_blank" rel="noreferrer">Scarica Salutis</a>
+      </p>
+    {/if}
   </header>
 
   <section>

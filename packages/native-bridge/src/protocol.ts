@@ -6,6 +6,15 @@ export const PROTOCOL_VERSION = 1;
 /** Name of the native messaging host, as registered with the browser. */
 export const HOST_NAME = 'app.salutis.connect';
 
+/**
+ * Extensions the native host accepts. `dev` is the fixed ID of unpacked/dev
+ * builds (public key in connectors/fse/extension/dev-key.json). The Chrome Web
+ * Store ID is added here when the extension is published.
+ */
+export const KNOWN_EXTENSION_IDS = {
+  dev: 'cdkjpjkiebnfplafbjpbihjildcgodhn',
+} as const;
+
 /** Chrome limits: 1 MB per message from the host, 64 MiB per message to the host. */
 export const MAX_FROM_HOST_BYTES = 1024 * 1024;
 export const MAX_TO_HOST_BYTES = 64 * 1024 * 1024;

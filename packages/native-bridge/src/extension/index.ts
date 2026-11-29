@@ -11,9 +11,12 @@ export interface PortLike {
 export type ConnectNative = (hostName: string) => PortLike;
 
 export class BridgeUnavailableError extends Error {
-  constructor(message = 'Salutis Desktop is not reachable') {
+  /** 'host-missing': the native host is not installed (Salutis Desktop not installed). */
+  readonly reason: 'host-missing' | 'unreachable';
+  constructor(message = 'Salutis Desktop is not reachable', reason: 'host-missing' | 'unreachable' = 'unreachable') {
     super(message);
     this.name = 'BridgeUnavailableError';
+    this.reason = reason;
   }
 }
 
@@ -36,9 +39,13 @@ export class BridgeClient {
   readonly #connect: ConnectNative;
   readonly #timeoutMs: number;
 
-  constructor(connect: ConnectNative, options: { timeoutMs?: number } = {}) {
+  readonly #lastError: () => string | undefined;
+
+  /** lastError: pass () => chrome.runtime.lastError?.message, read when the port disconnects. */
+  constructor(connect: ConnectNative, options: { timeoutMs?: number; lastError?: () => string | undefined } = {}) {
     this.#connect = connect;
     this.#timeoutMs = options.timeoutMs ?? 30_000;
+    this.#lastError = options.lastError ?? (() => undefined);
   }
 
   #ensurePort(): PortLike {
@@ -62,9 +69,11 @@ export class BridgeClient {
     });
     port.onDisconnect.addListener(() => {
       this.#port = null;
+      const message = this.#lastError() ?? '';
+      const reason = /not found|not installed|specified native messaging host/i.test(message) ? 'host-missing' : 'unreachable';
       for (const [id, p] of this.#pending) {
         clearTimeout(p.timer);
-        p.reject(new BridgeUnavailableError());
+        p.reject(new BridgeUnavailableError(reason === 'host-missing' ? 'Salutis Desktop is not installed' : undefined, reason));
         this.#pending.delete(id);
       }
     });

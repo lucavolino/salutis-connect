@@ -1,0 +1,19 @@
+{
+  "id": "fse-synthetic",
+  "name": "Fascicolo Sanitario Elettronico — Portale sintetico (sviluppo)",
+  "version": "0.1.0",
+  "kind": "portal",
+  "region": "synthetic",
+  "status": "experimental",
+  "lastVerified": null,
+  "match": ["https://fse-test.localhost/*"],
+  "selectors": {
+    "documentRow": "tr.doc-row",
+    "downloadButton": "a.btn-download",
+    "title": ".doc-title",
+    "date": ".doc-date",
+    "documentIdAttribute": "data-doc-id"
+  },
+  "dateFormat": "dd/mm/yyyy",
+  "notes": "Only in dev builds (CONNECT_DEV=1), for the local synthetic portal started by `pnpm dev:portal`."
+}

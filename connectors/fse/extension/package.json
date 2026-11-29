@@ -9,7 +9,9 @@
     "build": "wxt build",
     "build:edge": "wxt build -b edge",
     "zip": "wxt zip",
-    "postinstall": "wxt prepare"
+    "postinstall": "wxt prepare",
+    "build:dev": "CONNECT_DEV=1 wxt build",
+    "build:store": "CONNECT_STORE=1 wxt build"
   },
   "dependencies": {
     "@salutis-connect/core": "workspace:*",

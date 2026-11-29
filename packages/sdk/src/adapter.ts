@@ -28,7 +28,8 @@ export function matchesPattern(pattern: string, url: URL): boolean {
   const m = pattern.match(/^https:\/\/([^/]+)(\/.*)$/);
   if (!m || url.protocol !== 'https:') return false;
   const [, host, path] = m as unknown as [string, string, string];
-  if (url.host !== host) return false;
+  // As in Chrome, a pattern without a port matches every port of that host.
+  if ((host.includes(':') ? url.host : url.hostname) !== host) return false;
   const re = new RegExp(`^${path.split('*').map(escapeRegExp).join('.*')}$`);
   return re.test(url.pathname + url.search);
 }
