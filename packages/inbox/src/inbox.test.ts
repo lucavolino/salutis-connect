@@ -46,6 +46,7 @@ describe('Inbox', () => {
     fs.writeFileSync(file, pdf('path'));
     expect(await inbox.import({ kind: 'path', source: 'universal', fileName: 'referto.pdf', mimeType: 'application/pdf', path: file })).toBe('imported');
     expect(delivered[0]!.sha256).toBe(await sha256Hex(pdf('path')));
+    expect(delivered[0]!.path).toBe(file);
   });
 
   it('rejects HTML saved with a .pdf name', async () => {

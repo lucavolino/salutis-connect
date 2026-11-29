@@ -26,6 +26,8 @@ export interface VerifiedFile {
   source: string;
   sourceDocumentId?: string;
   hints?: { title?: string | undefined; date?: string | undefined };
+  /** For path payloads (Local Folders, Universal Import): where the file was read from. */
+  path?: string;
 }
 
 export interface HistoryEntry {
@@ -89,6 +91,7 @@ export class Inbox {
         source: payload.source,
         ...(payload.sourceDocumentId ? { sourceDocumentId: payload.sourceDocumentId } : {}),
         ...(payload.hints ? { hints: payload.hints } : {}),
+        ...(payload.kind === 'path' ? { path: payload.path } : {}),
       });
       await this.#record(payload, sha, 'imported');
       return 'imported';
