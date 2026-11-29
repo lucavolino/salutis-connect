@@ -2,6 +2,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { HOST_NAME } from '../protocol.js';
+import { writeHostConfig, type HostConfig } from './config.js';
+import { defaultHostConfigPath } from './socket.js';
+import type { z } from 'zod';
 
 export type Browser = 'chrome' | 'chromium' | 'edge' | 'brave';
 
@@ -70,7 +73,11 @@ export function installHostManifests(options: {
   platform?: NodeJS.Platform;
   home?: string;
   windowsManifestDir?: string;
+  /** Host settings (how to start the app, queue limits). Written to the user's app data directory. */
+  hostConfig?: z.input<typeof HostConfig>;
+  hostConfigPath?: string;
 }): { written: string[]; registry: { key: string; value: string }[] } {
+  if (options.hostConfig) writeHostConfig(options.hostConfigPath ?? defaultHostConfigPath(), options.hostConfig);
   const { platform = process.platform, browsers = ['chrome', 'chromium', 'edge', 'brave'] } = options;
   const manifest = JSON.stringify(hostManifest(options.hostExecutable, options.extensionIds), null, 2);
   const written: string[] = [];

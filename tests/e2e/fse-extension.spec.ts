@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { waitForPortalScript } from './helpers.js';
 import { Inbox, MemoryInboxStore, serveInbox } from '../../packages/inbox/dist/index.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -44,6 +45,7 @@ test.beforeAll(async () => {
   });
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
   const extensionId = new URL(worker.url()).host;
+  await waitForPortalScript(worker);
 
   // On Linux, Chromium reads per-user host manifests from <user-data-dir>/NativeMessagingHosts.
   const hostsDir = path.join(userDataDir, 'NativeMessagingHosts');

@@ -78,4 +78,21 @@ describe('attachToPortal', () => {
     expect(onNoDocuments).toHaveBeenCalledOnce();
     vi.useRealTimers();
   });
+
+  it('shows that Salutis is opening, then that the document is queued', async () => {
+    load();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(new TextEncoder().encode('%PDF-1.7\n')));
+    let release: (v: 'queued') => void = () => {};
+    const importDocument = vi.fn((_p, onLaunching?: () => void) => {
+      onLaunching?.();
+      return new Promise<'queued'>((r) => (release = r));
+    });
+    handle = attachToPortal({ adapter, api: { importDocument, status: async () => [] }, doc: document, location });
+    await handle.scan();
+    const first = document.querySelector('salutis-import-button')!;
+    first.shadowRoot!.querySelector('button')!.click();
+    await vi.waitFor(() => expect(shadowText(first)).toBe('Apertura di Salutis…'));
+    release('queued');
+    await vi.waitFor(() => expect(shadowText(first)).toBe('In coda per Salutis'));
+  });
 });

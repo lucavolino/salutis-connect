@@ -26,7 +26,12 @@ export const Request = z.discriminatedUnion('type', [
     .strict(),
 ]);
 
-export const ImportOutcome = z.enum(['imported', 'duplicate', 'pending-confirmation']);
+/**
+ * - imported / duplicate: the receiver handled it now.
+ * - queued: the receiver was not reachable; the host saved the document in the
+ *   local queue and the receiver imports it the next time it starts.
+ */
+export const ImportOutcome = z.enum(['imported', 'duplicate', 'pending-confirmation', 'queued']);
 
 export const Response = z.discriminatedUnion('type', [
   z
@@ -39,6 +44,8 @@ export const Response = z.discriminatedUnion('type', [
     .strict(),
   z.object({ type: z.literal('import'), id: RequestId, outcome: ImportOutcome }).strict(),
   z.object({ type: z.literal('status'), id: RequestId, imported: z.array(z.string()) }).strict(),
+  /** Not final: the request is still in progress. The client keeps waiting for the real answer. */
+  z.object({ type: z.literal('progress'), id: RequestId, stage: z.enum(['launching-receiver']) }).strict(),
   z
     .object({
       type: z.literal('error'),

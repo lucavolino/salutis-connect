@@ -34,4 +34,14 @@ describe('createImportButton', () => {
     b.element.shadowRoot!.querySelector('button')!.click();
     expect(rowClick).not.toHaveBeenCalled();
   });
+
+  it('shows launching and queued states, both inactive', () => {
+    const b = createImportButton(document, () => {});
+    const button = b.element.shadowRoot!.querySelector('button')!;
+    b.setState('launching');
+    expect([button.textContent, button.disabled]).toEqual(['Apertura di Salutis…', true]);
+    b.setState('queued');
+    expect([button.textContent, button.disabled]).toEqual(['In coda per Salutis', true]);
+    expect(button.title).toMatch(/prossima apertura/);
+  });
 });

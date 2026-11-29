@@ -47,7 +47,15 @@ export default defineBackground(() => {
           const payload = BytesPayload.safeParse(msg.payload);
           if (!payload.success) return sendResponse({ ok: false, error: 'Documento non valido', unavailable: false });
           try {
-            const r = await bridge.request({ type: 'import', payload: payload.data });
+            const tabId = sender.tab?.id;
+            const r = await bridge.request(
+              { type: 'import', payload: payload.data },
+              {
+                onProgress: (stage) => {
+                  if (tabId !== undefined) void browser.tabs.sendMessage(tabId, { type: 'import-progress', sha256: payload.data.sha256, stage }).catch(() => {});
+                },
+              },
+            );
             if (r.type === 'import') sendResponse({ ok: true, outcome: r.outcome });
             else sendResponse({ ok: false, error: r.type === 'error' ? r.message : 'Risposta inattesa', unavailable: r.type === 'error' && r.code === 'receiver-unavailable' });
           } catch (e) {
@@ -107,6 +115,7 @@ export default defineBackground(() => {
     try {
       const r = await bridge.request({ type: 'import', payload: toPathPayload(item as never) });
       if (r.type === 'import' && r.outcome === 'duplicate') message = 'Il documento era già in Salutis.';
+      else if (r.type === 'import' && r.outcome === 'queued') message = 'Salutis era chiuso: il documento arriverà alla prossima apertura.';
       else if (r.type === 'error') message = r.code === 'receiver-unavailable' ? 'Apri Salutis e riprova.' : `Non importato: ${r.message}`;
     } catch {
       message = 'Apri Salutis e riprova.';

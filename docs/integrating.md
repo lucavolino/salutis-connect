@@ -27,6 +27,32 @@ The browser starts the host executable named in a manifest. At install (or first
 
 On Windows it writes the manifest and returns the `HKCU` registry keys your installer must set.
 
+Pass `hostConfig` to let the host start your app when it is closed:
+
+```ts
+import { launchCommandFor } from '@salutis-connect/native-bridge/host';
+
+installHostManifests({
+  hostExecutable,
+  extensionIds,
+  hostConfig: { launch: { ...launchCommandFor(process.platform, appPath), timeoutMs: 20_000 } },
+});
+```
+
+Your app should treat `--connect-launch` as "started by Connect": start in the background without stealing focus, skip windows that need the user, and start the Inbox server as early as possible.
+
+## The queue
+
+Start the server with the host's queue so documents imported while the app was closed arrive at startup:
+
+```ts
+import { defaultQueueDir } from '@salutis-connect/native-bridge/host';
+
+await serveInbox(inbox, { socketPath, queueDir: defaultQueueDir(), receiver, onQueueDrained: (r) => notify(r) });
+```
+
+Queued files are not encrypted (they wait in the user's app data directory, `0700`/`0600`). Drain them as soon as your vault is available.
+
 ### Mac App Store builds
 
 A sandboxed app cannot write manifests into other apps' folders, and the browser cannot start a binary inside the sandbox in the usual way. This is unresolved (phase 0). Until it is, App Store builds should offer Local Folders only and say so.

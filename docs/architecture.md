@@ -42,7 +42,14 @@ extension ──Native Messaging (stdio, framed JSON)──▶ native host ─�
 - The host manifest's `allowed_origins` lists only the published extension IDs.
 - The socket is a Unix socket with mode `0600` in a `0700` directory, or a Windows named pipe scoped to the user. No TCP port.
 - The host validates every message in both directions against the protocol (`packages/native-bridge/src/protocol.ts`).
-- If the app is not running, the host answers `receiver-unavailable` and the button says "Apri Salutis per importare".
+### When the app is closed
+
+1. **Automatic launch.** An *import* request that finds no receiver makes the host start the app with the command in its host config (`connect-host.json` in the app's data directory, written by the app's installer, never by the browser). The host sends a `progress` message, so the button reads "Apertura di Salutis…", then waits up to `timeoutMs` (default 20 s) for the socket and delivers. A *status* query never launches anything: visiting a portal must not open an app.
+2. **Local queue.** If the app does not come up in time (not installed where expected, onboarding, locked vault, sandboxed build), the host writes the validated payload to the queue directory (`0700`, one `0600` file per document, written atomically) and answers `queued`. The button reads "In coda per Salutis". The app drains the queue when its Inbox server starts and whenever a host connects; every item goes through the Inbox as usual.
+3. After a failed launch the host does not try again for 60 s, so repeated clicks queue instead of spawning the app over and over.
+4. Limits: 200 documents or 512 MiB in the queue (configurable). Beyond that the answer is `queue-full`, never a silent drop.
+
+Status and hello requests still get `receiver-unavailable` when the app is closed; buttons then stay neutral.
 
 ### "Already imported"
 

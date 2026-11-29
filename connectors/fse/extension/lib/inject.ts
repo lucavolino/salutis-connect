@@ -4,7 +4,8 @@ import { BUTTON_TAG, createImportButton, type ImportButton } from '@salutis-conn
 
 /** What the content script needs from the background (which owns the native bridge). */
 export interface BackgroundApi {
-  importDocument(payload: BytesPayload): Promise<'imported' | 'duplicate' | 'pending-confirmation'>;
+  /** onLaunching is called if Salutis was closed and is being started. */
+  importDocument(payload: BytesPayload, onLaunching?: () => void): Promise<'imported' | 'duplicate' | 'pending-confirmation' | 'queued'>;
   /** Subset of IDs already imported; null if Salutis is not reachable. */
   status(source: string, ids: string[]): Promise<string[] | null>;
 }
@@ -45,8 +46,8 @@ export function attachToPortal(options: InjectOptions): { scan(): Promise<number
         ...(ref.sourceDocumentId ? { sourceDocumentId: ref.sourceDocumentId } : {}),
         ...(ref.title || ref.date ? { hints: { ...(ref.title ? { title: ref.title.slice(0, 300) } : {}), ...(ref.date ? { date: ref.date } : {}) } } : {}),
       };
-      await api.importDocument(payload);
-      button.setState('imported');
+      const outcome = await api.importDocument(payload, () => button.setState('launching'));
+      button.setState(outcome === 'queued' ? 'queued' : 'imported');
     } catch (error) {
       const unavailable = error instanceof Error && error.name === 'BridgeUnavailableError';
       button.setState(unavailable ? 'unavailable' : 'error', error instanceof Error ? error.message : undefined);

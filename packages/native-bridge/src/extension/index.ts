@@ -17,7 +17,12 @@ export class BridgeUnavailableError extends Error {
   }
 }
 
-type Pending = { resolve: (r: Response) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> };
+type Pending = {
+  resolve: (r: Response) => void;
+  reject: (e: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+  onProgress?: (stage: string) => void;
+};
 type WithoutId<T> = T extends unknown ? Omit<T, 'id'> : never;
 
 /**
@@ -44,6 +49,13 @@ export class BridgeClient {
       if (!parsed.success || parsed.data.id === null) return;
       const pending = this.#pending.get(parsed.data.id);
       if (!pending) return;
+      if (parsed.data.type === 'progress') {
+        // Still working (e.g. starting Salutis): report it and give the request a fresh timeout.
+        pending.onProgress?.(parsed.data.stage);
+        clearTimeout(pending.timer);
+        pending.timer = this.#timeout(parsed.data.id, pending.reject);
+        return;
+      }
       clearTimeout(pending.timer);
       this.#pending.delete(parsed.data.id);
       pending.resolve(parsed.data);
@@ -60,14 +72,19 @@ export class BridgeClient {
     return port;
   }
 
-  request(message: WithoutId<Request>): Promise<Response> {
+  #timeout(id: string, reject: (e: Error) => void) {
+    return setTimeout(() => {
+      this.#pending.delete(id);
+      reject(new BridgeUnavailableError('Salutis Desktop did not answer in time'));
+    }, this.#timeoutMs);
+  }
+
+  /** Resolves with the final response; `progress` messages go to onProgress. */
+  request(message: WithoutId<Request>, options: { onProgress?: (stage: string) => void } = {}): Promise<Response> {
     const id = `${Date.now().toString(36)}-${(this.#counter++).toString(36)}`;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.#pending.delete(id);
-        reject(new BridgeUnavailableError('Salutis Desktop did not answer in time'));
-      }, this.#timeoutMs);
-      this.#pending.set(id, { resolve, reject, timer });
+      const timer = this.#timeout(id, reject);
+      this.#pending.set(id, { resolve, reject, timer, ...(options.onProgress ? { onProgress: options.onProgress } : {}) });
       try {
         this.#ensurePort().postMessage({ ...message, id });
       } catch (error) {

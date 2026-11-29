@@ -1,11 +1,13 @@
 import { cssVariables, dark, light } from './tokens.js';
 
-export type ButtonState = 'idle' | 'working' | 'imported' | 'error' | 'unavailable';
+export type ButtonState = 'idle' | 'working' | 'launching' | 'imported' | 'queued' | 'error' | 'unavailable';
 
 const LABELS: Record<ButtonState, string> = {
   idle: 'Importa in Salutis',
   working: 'Importazione…',
+  launching: 'Apertura di Salutis…',
   imported: 'Già importato',
+  queued: 'In coda per Salutis',
   error: 'Riprova',
   unavailable: 'Apri Salutis per importare',
 };
@@ -30,7 +32,11 @@ button {
 button:hover:not(:disabled) { background: var(--halo-color-action-primary-hover); }
 button:focus-visible { outline: 2px solid var(--halo-color-focus-outline); outline-offset: 2px; }
 button:disabled { opacity: 1; }
-:host([data-state="working"]) button { opacity: .75; }
+:host([data-state="working"]) button, :host([data-state="launching"]) button { opacity: .75; }
+:host([data-state="queued"]) button {
+  background: var(--halo-color-surface-default); color: var(--halo-color-text-primary);
+  border-color: var(--halo-color-border-default);
+}
 :host([data-state="imported"]) button {
   background: var(--halo-color-feedback-success-bg); color: var(--halo-color-feedback-success-text);
 }
@@ -61,9 +67,10 @@ export function createImportButton(doc: Document, onClick: () => void): ImportBu
   let current: ButtonState = 'idle';
   const render = (detail?: string) => {
     host.dataset.state = current;
-    button.disabled = current === 'working' || current === 'imported';
+    button.disabled = current === 'working' || current === 'launching' || current === 'imported' || current === 'queued';
     button.innerHTML = current === 'imported' ? `${CHECK}<span></span>` : '<span></span>';
     button.querySelector('span')!.textContent = LABELS[current];
+    if (current === 'queued' && !detail) detail = 'Salutis era chiuso: il documento è salvato su questo computer e arriverà in Salutis alla prossima apertura.';
     if (detail) button.title = detail;
     else button.removeAttribute('title');
     button.setAttribute('aria-live', 'polite');

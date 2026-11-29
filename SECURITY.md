@@ -19,6 +19,8 @@ Never include real health documents, credentials or pages saved from a real port
 | Minimal permissions | `downloads` is optional and requested only when the user enables Universal Import. No `<all_urls>`, `tabs`, `webRequest`. |
 | Strict local channel | Host manifest `allowed_origins` lists only the published extension IDs. Unix socket `0600` in a `0700` directory, or a user-scoped named pipe. Every message is validated in both directions. |
 | Nothing unexpected travels | Payload and protocol schemas are strict: unknown fields are rejected. |
+| The host launches only the app | The launch command comes from `connect-host.json`, written by the app's installer and validated (absolute path, bounded args). The browser can only ask for an import; status queries never launch anything. |
+| Documents waiting for the app | Queue in the app's data directory, `0700` folder, `0600` files, atomic writes, size and count limits. Not encrypted at rest: drained into the app's vault at the next start. |
 | Untrusted files | The Inbox checks PDF signature, size, hash, symlinks and allowed folders before handing a file to the app. |
 | Compatibility reports cannot leak data | Built by allowlist (`packages/security/src/compat-report.ts`), tested against a fixture full of fake personal data. Shown in full to the user before sharing; never sent automatically. |
 | No telemetry | There is none. If it is ever proposed, it must be opt-in and content-free, and it needs its own review. |
