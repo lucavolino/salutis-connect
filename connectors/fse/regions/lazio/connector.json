@@ -1,0 +1,13 @@
+{
+  "id": "fse-lazio",
+  "name": "Fascicolo Sanitario Elettronico — Lazio",
+  "version": "0.0.0",
+  "kind": "portal",
+  "region": "lazio",
+  "status": "planned",
+  "lastVerified": null,
+  "match": [],
+  "selectors": null,
+  "dateFormat": "dd/mm/yyyy",
+  "notes": "MVP region. Portal domain and selectors are defined in phase 0 with a real test account, after checking the portal's terms of use."
+}

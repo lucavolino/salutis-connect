@@ -1,0 +1,30 @@
+{
+  "name": "salutis-connect",
+  "private": true,
+  "description": "Open source framework to import personal health documents from healthcare portals and local folders, on the user's device.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "pnpm -r --filter \"./packages/**\" --filter \"./connectors/**\" run build",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "validate:connectors": "vitest run scripts",
+    "compat:table": "tsc -b && tsx scripts/compat-table.ts",
+    "test:e2e": "playwright test",
+    "build:e2e": "tsc -b && pnpm --filter @salutis-connect/fse-extension exec wxt build --mode production && CONNECT_E2E=1 pnpm --filter @salutis-connect/fse-extension exec wxt build"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@salutis-connect/sdk": "workspace:*",
+    "@types/node": "^22.10.0",
+    "happy-dom": "^21.0.4",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

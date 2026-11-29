@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.output/
+.wxt/
+coverage/
+*.log
+.DS_Store
+.env
+.env.*
+# Real portal pages must never be committed: only synthetic fixtures.
+*.real.html
+reports/
+.output-e2e/
+test-results/
+playwright-report/

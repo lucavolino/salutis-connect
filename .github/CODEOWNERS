@@ -1,0 +1,8 @@
+# Default
+*                                   @lucavolino
+
+# Security-sensitive: two reviews required (branch protection), one from a security maintainer.
+/packages/security/                 @lucavolino
+/packages/native-bridge/            @lucavolino
+/packages/core/src/payload.ts       @lucavolino
+/connectors/fse/extension/wxt.config.ts @lucavolino

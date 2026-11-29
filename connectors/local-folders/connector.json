@@ -1,0 +1,9 @@
+{
+  "id": "local-folder",
+  "name": "Local Folders",
+  "version": "0.1.0",
+  "kind": "folder",
+  "status": "experimental",
+  "lastVerified": null,
+  "notes": "Watches folders chosen by the user and imports new PDFs."
+}

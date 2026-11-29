@@ -1,0 +1,20 @@
+{
+  "name": "@salutis-connect/inbox",
+  "version": "0.1.0",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@salutis-connect/core": "workspace:*",
+    "@salutis-connect/native-bridge": "workspace:*"
+  }
+}

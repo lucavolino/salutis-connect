@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm --filter @salutis-connect/fse-extension exec tsc --noEmit
+      - run: pnpm test
+      - run: pnpm build:e2e
+      - name: Production extension has no test portal
+        run: |
+          ! grep -q 'example.it' connectors/fse/extension/.output/chrome-mv3/manifest.json
+          ! grep -rq 'fse.example.it' connectors/fse/extension/.output/chrome-mv3/
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        with:
+          name: salutis-for-fse-chrome-mv3
+          path: connectors/fse/extension/.output/chrome-mv3
+          retention-days: 14

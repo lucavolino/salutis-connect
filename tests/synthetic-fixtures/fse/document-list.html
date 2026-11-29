@@ -1,0 +1,39 @@
+<!doctype html>
+<!--
+  SYNTHETIC FIXTURE. Invented structure and data, not copied from any real
+  portal. Patient names, dates and IDs are fictional.
+-->
+<html lang="it">
+<head><meta charset="utf-8"><title>Documenti sanitari — Portale di test</title></head>
+<body>
+  <header class="topbar">
+    <span class="user-name">Mario Rossi</span>
+    <span class="fiscal-code">RSSMRA80A01H501U</span>
+    <form action="/logout?session=abc123" method="post"><input type="hidden" name="csrf" value="tok-9f8e7d"><button type="submit">Esci</button></form>
+  </header>
+  <main>
+    <h1>Documenti sanitari</h1>
+    <table class="doc-table" role="table">
+      <tbody>
+        <tr class="doc-row" data-doc-id="DOC-0001">
+          <td class="doc-title">Emocromo completo</td>
+          <td class="doc-date">25/11/2026</td>
+          <td><a class="btn-download" href="/documenti/DOC-0001.pdf?token=secret-1">Scarica PDF</a></td>
+        </tr>
+        <tr class="doc-row" data-doc-id="DOC-0002">
+          <td class="doc-title">Referto cardiologico</td>
+          <td class="doc-date">18/11/2026</td>
+          <td><a class="btn-download" href="/documenti/DOC-0002.pdf">Scarica PDF</a></td>
+        </tr>
+        <tr class="doc-row" data-doc-id="DOC-0003">
+          <td class="doc-title">Analisi di laboratorio</td>
+          <td class="doc-date">31/02/2026</td>
+          <td><a class="btn-download" href="javascript:download('DOC-0003')">Scarica PDF</a></td>
+        </tr>
+        <tr class="doc-row"><td class="doc-title">Riga senza download</td></tr>
+      </tbody>
+    </table>
+  </main>
+  <script>window.__SESSION__ = { token: 'never-export-me' };</script>
+</body>
+</html>

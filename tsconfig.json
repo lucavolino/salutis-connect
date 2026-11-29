@@ -1,0 +1,13 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/core" },
+    { "path": "packages/sdk" },
+    { "path": "packages/security" },
+    { "path": "packages/native-bridge" },
+    { "path": "packages/inbox" },
+    { "path": "packages/ui" },
+    { "path": "connectors/local-folders" },
+    { "path": "connectors/fse/universal" }
+  ]
+}

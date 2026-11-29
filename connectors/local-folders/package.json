@@ -1,0 +1,21 @@
+{
+  "name": "@salutis-connect/local-folders",
+  "version": "0.1.0",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "connector.json"],
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@salutis-connect/core": "workspace:*",
+    "@salutis-connect/inbox": "workspace:*",
+    "chokidar": "^5.0.0"
+  }
+}

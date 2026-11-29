@@ -1,0 +1,58 @@
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import { ImportError } from '@salutis-connect/core';
+import { FrameDecoder, MAX_TO_HOST_BYTES, PROTOCOL_VERSION, Request, encodeFrame, type Response } from '@salutis-connect/native-bridge';
+import type { Inbox } from './inbox.js';
+
+/**
+ * Listens on the local socket the native host connects to. Runs inside the
+ * receiving app (Salutis Desktop main process).
+ */
+export async function serveInbox(inbox: Inbox, options: { socketPath: string; receiver: { name: string; version: string } }): Promise<net.Server> {
+  const { socketPath } = options;
+  if (process.platform !== 'win32') {
+    fs.mkdirSync(path.dirname(socketPath), { recursive: true, mode: 0o700 });
+    if (fs.existsSync(socketPath)) fs.unlinkSync(socketPath); // stale socket from a crash
+  }
+
+  const server = net.createServer((socket) => {
+    const decoder = new FrameDecoder(MAX_TO_HOST_BYTES);
+    const send = (r: Response) => socket.write(encodeFrame(r, 1024 * 1024));
+
+    socket.on('data', async (chunk: Buffer) => {
+      let messages: unknown[];
+      try {
+        messages = decoder.push(chunk);
+      } catch {
+        socket.destroy();
+        return;
+      }
+      for (const raw of messages) {
+        const parsed = Request.safeParse(raw);
+        if (!parsed.success) {
+          send({ type: 'error', id: null, code: 'invalid-request', message: 'The request does not match the protocol.' });
+          continue;
+        }
+        const req = parsed.data;
+        try {
+          if (req.type === 'hello') send({ type: 'hello', id: req.id, protocol: PROTOCOL_VERSION, receiver: options.receiver });
+          else if (req.type === 'status') send({ type: 'status', id: req.id, imported: await inbox.importedSourceDocuments(req.source, req.sourceDocumentIds) });
+          else send({ type: 'import', id: req.id, outcome: await inbox.import(req.payload) });
+        } catch (error) {
+          const code = error instanceof ImportError ? error.code : 'internal';
+          const message = error instanceof ImportError ? error.message : 'Import failed';
+          send({ type: 'error', id: req.id, code, message });
+        }
+      }
+    });
+    socket.on('error', () => socket.destroy());
+  });
+
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(socketPath, () => resolve());
+  });
+  if (process.platform !== 'win32') fs.chmodSync(socketPath, 0o600);
+  return server;
+}

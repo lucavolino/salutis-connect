@@ -1,0 +1,30 @@
+name: Connector broken
+description: A supported portal stopped working.
+labels: [connector, broken]
+body:
+  - type: input
+    id: connector
+    attributes:
+      label: Connector
+      placeholder: e.g. fse-lazio
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: e.g. no buttons appear, the button says "Riprova".
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Fresh compatibility report (optional)
+      render: json
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I have not attached real documents or personal data.
+          required: true

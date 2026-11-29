@@ -1,0 +1,16 @@
+{
+  "extends": "./.wxt/tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "paths": {
+      "@salutis-connect/native-bridge/extension": ["../../../packages/native-bridge/src/extension/index.ts"],
+      "@salutis-connect/fse-universal": ["../universal/src/index.ts"],
+      "@salutis-connect/*": ["../../../packages/*/src/index.ts"]
+    }
+  },
+  "include": [".wxt/wxt.d.ts", "entrypoints", "lib"],
+  "exclude": ["lib/**/*.test.ts"]
+}
