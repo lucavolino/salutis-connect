@@ -6,14 +6,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { sha256Hex, toBase64 } from '@salutis-connect/core';
 import { FrameDecoder, encodeFrame } from '@salutis-connect/native-bridge';
 import { runRelay } from '@salutis-connect/native-bridge/host';
-import { Inbox, MemoryInboxStore, serveInbox, type VerifiedFile } from './index.js';
+import { Inbox, MemoryInboxStore, type VerifiedFile } from './index.js';
+import { nodeFileReader, serveInbox } from './node/index.js';
 
 const pdf = (label: string) => new TextEncoder().encode(`%PDF-1.7\n% synthetic ${label}\n%%EOF\n`);
 
 function setup(extra: Partial<ConstructorParameters<typeof Inbox>[0]> = {}) {
   const store = new MemoryInboxStore();
   const delivered: VerifiedFile[] = [];
-  const inbox = new Inbox({ store, sink: async (f) => void delivered.push(f), ...extra });
+  const inbox = new Inbox({ store, sink: async (f) => void delivered.push(f), readFile: nodeFileReader(), ...extra });
   return { store, delivered, inbox };
 }
 
@@ -66,7 +67,7 @@ describe('Inbox', () => {
     const outside = path.join(tmp, 'outside.pdf');
     fs.writeFileSync(outside, pdf('o'));
     fs.symlinkSync(outside, path.join(allowed, 'link.pdf'));
-    const { inbox } = setup({ allowedRoots: [fs.realpathSync(allowed)] });
+    const { inbox } = setup({ readFile: nodeFileReader({ allowedRoots: () => [fs.realpathSync(allowed)] }) });
     await expect(inbox.import({ kind: 'path', source: 'local-folder', fileName: 'link.pdf', mimeType: 'application/pdf', path: path.join(allowed, 'link.pdf') })).rejects.toMatchObject({ code: 'file-unreadable' });
   });
 

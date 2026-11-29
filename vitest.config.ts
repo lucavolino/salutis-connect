@@ -7,6 +7,7 @@ export default defineConfig({
   resolve: {
     // Tests run against sources, so no build is needed first.
     alias: [
+      { find: '@salutis-connect/inbox/node', replacement: src('packages/inbox/src/node/index.ts') },
       { find: /^@salutis-connect\/native-bridge\/(host|extension)$/, replacement: src('packages/native-bridge/src/$1/index.ts') },
       { find: /^@salutis-connect\/(core|sdk|native-bridge|inbox|security|ui)$/, replacement: src('packages/$1/src/index.ts') },
       { find: '@salutis-connect/fse-universal', replacement: src('connectors/fse/universal/src/index.ts') },

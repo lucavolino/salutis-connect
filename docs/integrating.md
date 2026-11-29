@@ -3,13 +3,15 @@
 Salutis Desktop is the first receiver, but any desktop app can implement one.
 
 ```ts
-import { Inbox, serveInbox } from '@salutis-connect/inbox';
+import { Inbox } from '@salutis-connect/inbox';          // platform-neutral (also for mobile)
+import { nodeFileReader, serveInbox } from '@salutis-connect/inbox/node';
 import { defaultSocketPath, installHostManifests } from '@salutis-connect/native-bridge/host';
 import { FolderWatcher } from '@salutis-connect/local-folders';
 
 const inbox = new Inbox({
   store: myStore,                    // hasHash, importedSourceDocuments, record — backed by your database
   sink: async (file) => saveToVault(file), // OCR, classification and archive happen here, in your app
+  readFile: nodeFileReader({ allowedRoots: () => watchedFolders }), // for path payloads; a mobile app passes its own
 });
 
 await serveInbox(inbox, { socketPath: defaultSocketPath(), receiver: { name: 'My App', version: '1.0.0' } });

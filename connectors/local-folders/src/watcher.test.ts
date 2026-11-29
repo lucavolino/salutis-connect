@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Inbox, MemoryInboxStore } from '@salutis-connect/inbox';
+import { nodeFileReader } from '@salutis-connect/inbox/node';
 import { FolderWatcher, isCandidate, scanExisting } from './index.js';
 
 const pdf = (s: string) => `%PDF-1.7\n% synthetic ${s}\n%%EOF\n`;
@@ -45,7 +46,7 @@ describe('FolderWatcher', () => {
     fs.writeFileSync(path.join(dir, 'existing.pdf'), pdf('old'));
     const store = new MemoryInboxStore();
     const outcomes: string[] = [];
-    watcher = new FolderWatcher(new Inbox({ store, sink: async () => {} }), { onImported: (f) => outcomes.push(f.outcome) }, { stabilityMs: 100 });
+    watcher = new FolderWatcher(new Inbox({ store, sink: async () => {}, readFile: nodeFileReader() }), { onImported: (f) => outcomes.push(f.outcome) }, { stabilityMs: 100 });
     await watcher.add({ path: dir, mode: 'auto' });
 
     fs.writeFileSync(path.join(dir, 'new.pdf'), pdf('new'));
@@ -61,7 +62,7 @@ describe('FolderWatcher', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lf-confirm-'));
     const pending: string[] = [];
     const store = new MemoryInboxStore();
-    watcher = new FolderWatcher(new Inbox({ store, sink: async () => {} }), { onPending: (f) => pending.push(path.basename(f.path)) }, { stabilityMs: 100 });
+    watcher = new FolderWatcher(new Inbox({ store, sink: async () => {}, readFile: nodeFileReader() }), { onPending: (f) => pending.push(path.basename(f.path)) }, { stabilityMs: 100 });
     await watcher.add({ path: dir, mode: 'confirm' });
     fs.writeFileSync(path.join(dir, 'x.pdf'), pdf('x'));
     await until(() => pending.length === 1);
@@ -72,7 +73,7 @@ describe('FolderWatcher', () => {
   it('reports non-PDF content as an error', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lf-err-'));
     const errors: string[] = [];
-    watcher = new FolderWatcher(new Inbox({ store: new MemoryInboxStore(), sink: async () => {} }), { onError: (f) => errors.push(f.code) }, { stabilityMs: 100 });
+    watcher = new FolderWatcher(new Inbox({ store: new MemoryInboxStore(), sink: async () => {}, readFile: nodeFileReader() }), { onError: (f) => errors.push(f.code) }, { stabilityMs: 100 });
     await watcher.add({ path: dir, mode: 'auto' });
     fs.writeFileSync(path.join(dir, 'fake.pdf'), '<html></html>');
     await until(() => errors.length === 1);

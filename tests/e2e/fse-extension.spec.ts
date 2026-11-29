@@ -12,7 +12,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { waitForPortalScript } from './helpers.js';
-import { Inbox, MemoryInboxStore, serveInbox } from '../../packages/inbox/dist/index.js';
+import { Inbox, MemoryInboxStore } from '../../packages/inbox/dist/index.js';
+import { serveInbox } from '../../packages/inbox/dist/node/index.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const extensionDir = path.join(root, 'connectors/fse/extension/.output-e2e/chrome-mv3');

@@ -1,4 +1,3 @@
-import fs from 'node:fs/promises';
 import {
   ImportError,
   ImportPayload,
@@ -39,13 +38,20 @@ export interface HistoryEntry {
   errorCode?: string;
 }
 
+/**
+ * Reads a file named by a path payload. Platform-specific: the Node version
+ * (`@salutis-connect/inbox/node`) resolves symlinks and enforces allowed
+ * folders; a mobile app passes its own (e.g. Capacitor Filesystem).
+ * It must throw ImportError('file-unreadable' | 'too-large') on failure.
+ */
+export type FileReader = (path: string, maxBytes: number) => Promise<Uint8Array>;
+
 export interface InboxOptions {
   store: InboxStore;
   sink: InboxSink;
   maxBytes?: number;
-  /** Optional allowlist of directories path payloads may point into. */
-  allowedRoots?: string[];
-  readFile?: (path: string) => Promise<Uint8Array>;
+  /** Needed only for path payloads (Universal Import, Local Folders). */
+  readFile?: FileReader;
   now?: () => Date;
 }
 
@@ -54,15 +60,10 @@ export interface InboxOptions {
  * records provenance, and only then hands the file to the app.
  */
 export class Inbox {
-  readonly #o: Required<Omit<InboxOptions, 'allowedRoots'>> & { allowedRoots?: string[] };
+  readonly #o: Required<Omit<InboxOptions, 'readFile'>> & { readFile?: FileReader };
 
   constructor(options: InboxOptions) {
-    this.#o = {
-      maxBytes: MAX_FILE_BYTES,
-      readFile: async (p) => new Uint8Array(await fs.readFile(p)),
-      now: () => new Date(),
-      ...options,
-    };
+    this.#o = { maxBytes: MAX_FILE_BYTES, now: () => new Date(), ...options };
   }
 
   async import(raw: unknown): Promise<'imported' | 'duplicate'> {
@@ -111,19 +112,8 @@ export class Inbox {
 
   async #bytes(payload: Payload): Promise<Uint8Array> {
     if (payload.kind === 'bytes') return fromBase64(payload.dataBase64);
-    const real = await fs.realpath(payload.path).catch(() => {
-      throw new ImportError('file-unreadable', 'File not found');
-    });
-    const roots = this.#o.allowedRoots;
-    if (roots && !roots.some((r) => real === r || real.startsWith(r.endsWith('/') || r.endsWith('\\') ? r : `${r}${process.platform === 'win32' ? '\\' : '/'}`))) {
-      throw new ImportError('file-unreadable', 'File is outside the allowed folders');
-    }
-    const stat = await fs.stat(real);
-    if (!stat.isFile()) throw new ImportError('file-unreadable', 'Not a regular file');
-    if (stat.size > this.#o.maxBytes) throw new ImportError('too-large', `File exceeds ${this.#o.maxBytes} bytes`);
-    return this.#o.readFile(real).catch(() => {
-      throw new ImportError('file-unreadable', 'File could not be read');
-    });
+    if (!this.#o.readFile) throw new ImportError('file-unreadable', 'This Inbox cannot read files by path');
+    return this.#o.readFile(payload.path, this.#o.maxBytes);
   }
 
   #record(payload: Payload, sha: string | null, outcome: HistoryEntry['outcome'], errorCode?: string) {

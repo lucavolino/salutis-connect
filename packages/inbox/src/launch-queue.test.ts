@@ -12,7 +12,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { sha256Hex, toBase64 } from '@salutis-connect/core';
 import { FrameDecoder, encodeFrame } from '@salutis-connect/native-bridge';
 import { enqueue, listQueue, runRelay } from '@salutis-connect/native-bridge/host';
-import { Inbox, MemoryInboxStore, drainQueue, serveInbox, type VerifiedFile } from './index.js';
+import { Inbox, MemoryInboxStore, type VerifiedFile } from './index.js';
+import { drainQueue, serveInbox } from './node/index.js';
 
 const pdf = (s: string) => new TextEncoder().encode(`%PDF-1.7\n% synthetic ${s}\n%%EOF\n`);
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'lq-'));

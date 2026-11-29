@@ -1,7 +1,8 @@
 // A stand-in for Salutis Desktop, started by the native host in e2e tests.
 // Serves the Inbox on the socket, drains the queue, and logs what it received.
 import fs from 'node:fs';
-import { Inbox, MemoryInboxStore, serveInbox } from '../../../packages/inbox/dist/index.js';
+import { Inbox, MemoryInboxStore } from '../../../packages/inbox/dist/index.js';
+import { serveInbox } from '../../../packages/inbox/dist/node/index.js';
 
 const { SALUTIS_CONNECT_SOCKET: socketPath, SALUTIS_CONNECT_QUEUE: queueDir, FAKE_RECEIVER_LOG: logFile } = process.env;
 const store = new MemoryInboxStore();

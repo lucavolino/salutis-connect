@@ -3,7 +3,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { ImportError } from '@salutis-connect/core';
 import { FrameDecoder, MAX_TO_HOST_BYTES, PROTOCOL_VERSION, Request, encodeFrame, type Response } from '@salutis-connect/native-bridge';
-import type { Inbox } from './inbox.js';
+import type { Inbox } from '../inbox.js';
 import { drainQueue, type DrainResult } from './queue.js';
 
 /**
@@ -16,6 +16,8 @@ export interface ServeInboxOptions {
   /** The native host's queue. Drained once the server listens, and again whenever the host connects. */
   queueDir?: string;
   onQueueDrained?: (result: DrainResult) => void;
+  /** The extension said hello through the host: it is installed and can reach the app. */
+  onHello?: () => void;
 }
 
 export async function serveInbox(inbox: Inbox, options: ServeInboxOptions): Promise<net.Server> {
@@ -59,6 +61,7 @@ export async function serveInbox(inbox: Inbox, options: ServeInboxOptions): Prom
         }
         const req = parsed.data;
         try {
+          if (req.type === 'hello') options.onHello?.();
           if (req.type === 'hello') send({ type: 'hello', id: req.id, protocol: PROTOCOL_VERSION, receiver: options.receiver });
           else if (req.type === 'status') send({ type: 'status', id: req.id, imported: await inbox.importedSourceDocuments(req.source, req.sourceDocumentIds) });
           else send({ type: 'import', id: req.id, outcome: await inbox.import(req.payload) });

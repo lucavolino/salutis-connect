@@ -1,6 +1,6 @@
 import { ImportError } from '@salutis-connect/core';
 import { listQueue, readQueued, removeQueued } from '@salutis-connect/native-bridge/host';
-import type { Inbox } from './inbox.js';
+import type { Inbox } from '../inbox.js';
 
 export interface DrainResult {
   imported: number;
