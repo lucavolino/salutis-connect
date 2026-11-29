@@ -15,7 +15,9 @@
     "./extension": {
       "types": "./dist/extension/index.d.ts",
       "default": "./dist/extension/index.js"
-    }
+    },
+    "./host/bin.js": "./dist/host/bin.js",
+    "./package.json": "./package.json"
   },
   "bin": {
     "salutis-connect-host": "./dist/host/bin.js"
