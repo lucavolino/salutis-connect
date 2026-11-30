@@ -41,6 +41,7 @@ button {
   background: var(--sc-fill, var(--halo-color-action-primary)); color: var(--halo-color-text-on-action);
   white-space: nowrap;
 }
+button:not(:disabled) { cursor: pointer; }
 button:hover:not(:disabled) { filter: brightness(0.92); }
 button:focus-visible { outline: 2px solid var(--halo-color-focus-outline); outline-offset: 2px; }
 button:disabled { opacity: 1; }

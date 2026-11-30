@@ -89,7 +89,14 @@ export function attachToPortal(options: InjectOptions): { scan(): Promise<number
       const before = selectors?.insertBefore ? ref.row.querySelector(selectors.insertBefore) : null;
       if (before) {
         button.element.dataset.placement = 'before';
+        // Inline, so the portal's own rules on its layout (e.g. margin resets on the footer's
+        // children, space-between) cannot push the button away from the element it belongs next to.
+        button.element.style.setProperty('margin-inline-start', 'auto', 'important');
         before.insertAdjacentElement('beforebegin', button.element);
+        // 12 px from the element it sits next to, counting the container's own gap.
+        const parent = before.parentElement;
+        const gap = parent ? parseFloat(getComputedStyle(parent).columnGap) || 0 : 0;
+        button.element.style.setProperty('margin-inline-end', `${Math.max(0, 12 - gap)}px`, 'important');
       } else {
         ref.download.insertAdjacentElement('afterend', button.element);
       }

@@ -83,6 +83,14 @@ test('the button appears on each card of the documents page', async () => {
     tab.locator('.ui-document-cta').first().evaluate((a) => { const s = getComputedStyle(a); return { h: Math.round(a.getBoundingClientRect().height), r: s.borderRadius, f: s.fontFamily, border: s.borderTopColor }; }),
   ]);
   expect(ours).toEqual({ h: cta.h, r: cta.r, f: cta.f, bg: cta.border });
+  // Right next to it (the portal resets margins and spaces items apart: the button must still stick).
+  const gap = await tab.evaluate(() => {
+    const b = document.querySelector('salutis-import-button')!.getBoundingClientRect();
+    const a = document.querySelector('.ui-document-cta')!.getBoundingClientRect();
+    return Math.round(a.left - b.right);
+  });
+  expect(gap).toBeLessThanOrEqual(16);
+  expect(await buttons.first().evaluate((b) => getComputedStyle(b).cursor)).toBe('pointer');
   await tab.screenshot({ path: test.info().outputPath('lazio-card.png'), clip: { x: 0, y: 0, width: 1100, height: 420 } });
   await tab.close();
 });
