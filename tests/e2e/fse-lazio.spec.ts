@@ -60,6 +60,19 @@ test.beforeAll(async () => {
     if (url.pathname === '/it/my-area/tutti-i-documenti') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: page });
     const m = url.pathname.match(/^\/it\/api-sintetica\/documenti\/(SYN-LZ-\d+)$/);
     if (m) return route.fulfill({ contentType: 'application/pdf', body: makePdf([`Documento sintetico ${m[1]}`]) });
+    // A portal that saves through a real download (Content-Disposition), which cannot be taken from the page.
+    if (url.pathname === '/it/my-area/variante-download') {
+      return route.fulfill({
+        contentType: 'text/html; charset=utf-8',
+        body: page.replaceAll('SYN-LZ-', 'SYN-DL-').replace(/<script>[\s\S]*<\/script>/, `<script>
+          document.addEventListener('click', (e) => {
+            const row = e.target.closest('.ui-document-download-row');
+            if (row) location.href = '/it/api-sintetica/allegato/' + row.dataset.syntheticId;
+          });</script>`),
+      });
+    }
+    const dl = url.pathname.match(/^\/it\/api-sintetica\/allegato\/(SYN-DL-\d+)$/);
+    if (dl) return route.fulfill({ contentType: 'application/pdf', headers: { 'content-disposition': `attachment; filename="${dl[1]}.pdf"` }, body: makePdf([`Documento sintetico ${dl[1]}`]) });
     // A "filtered" view with other documents, for "Importa tutti".
     if (url.pathname === '/it/my-area/referti') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: page.replaceAll('SYN-LZ-', 'SYN-BK-') });
     const bk = url.pathname.match(/^\/it\/api-sintetica\/documenti\/(SYN-BK-\d+)$/);
@@ -142,10 +155,23 @@ test('"Importa tutti" imports every document of the (filtered) page, one by one'
   await tab.close();
 });
 
-test('the copies the portal put in Downloads are removed once Salutis has the documents', async () => {
+test('nothing so far went through Downloads: the files were taken before becoming downloads', async () => {
   const worker = context.serviceWorkers()[0]!;
-  const left = await worker.evaluate(async () => (await chrome.downloads.search({})).filter((d) => d.exists && d.state === 'complete').length);
-  expect(left).toBe(0);
+  expect(await worker.evaluate(async () => (await chrome.downloads.search({})).length)).toBe(0);
+});
+
+test('if the portal uses a real download, it is imported from there and the copy is removed', async () => {
+  const tab = await context.newPage();
+  await tab.goto('https://salutelazio.it/it/my-area/variante-download');
+  const first = tab.locator('.documents-card salutis-import-button button').first();
+  await first.click();
+  await expect(first).toHaveText('Già importato', { timeout: 25_000 });
+  expect(delivered.at(-1)).toMatchObject({ id: 'SYN-DL-0001', title: 'Esami del sangue di routine' });
+  const worker = context.serviceWorkers()[0]!;
+  await expect
+    .poll(async () => worker.evaluate(async () => (await chrome.downloads.search({})).filter((d) => d.exists).length))
+    .toBe(0);
+  await tab.close();
 });
 
 test('the home page of the site gets no buttons and no "connector needs update" warning', async () => {

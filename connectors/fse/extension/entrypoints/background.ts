@@ -20,8 +20,13 @@ export default defineBackground(() => {
     await browser.scripting.unregisterContentScripts().catch(() => {});
     const matches = activePortals.flatMap((m) => m.match);
     if (matches.length === 0) return;
+    const clickMatches = activePortals.filter((m) => m.downloadMode === 'click').flatMap((m) => m.match);
     await browser.scripting.registerContentScripts([
       { id: 'portal', matches, js: ['content-scripts/content.js'], runAt: 'document_idle', persistAcrossSessions: true },
+      // Takes the file the portal saves right after our click, so it never becomes a download.
+      ...(clickMatches.length
+        ? [{ id: 'portal-main', matches: clickMatches, js: ['portal-main.js'], runAt: 'document_start' as const, world: 'MAIN' as const, persistAcrossSessions: true }]
+        : []),
     ]);
   }
   browser.runtime.onInstalled.addListener(() => {
@@ -60,7 +65,7 @@ export default defineBackground(() => {
           try {
             const tabId = sender.tab?.id;
             const r = await bridge.request(
-              { type: 'import', payload: payload.data },
+              { type: 'import', payload: payload.data, ...(msg.reimport ? { reimport: true } : {}) },
               {
                 onProgress: (stage) => {
                   if (tabId !== undefined) void browser.tabs.sendMessage(tabId, { type: 'import-progress', key: payload.data.sha256, stage }).catch(() => {});
@@ -72,6 +77,16 @@ export default defineBackground(() => {
           } catch (e) {
             sendResponse({ ok: false, error: e instanceof Error ? e.message : 'Errore', unavailable: e instanceof BridgeUnavailableError });
           }
+          return;
+        }
+        case 'has-downloads-permission': {
+          sendResponse(await hasDownloadsPermission());
+          return;
+        }
+        case 'disarm-download': {
+          const entry = armed.get(msg.token);
+          if (entry && !entry.result) finish(entry, { ok: false, error: 'superseded', unavailable: false });
+          sendResponse(undefined);
           return;
         }
         case 'arm-download': {
@@ -87,6 +102,7 @@ export default defineBackground(() => {
             source: msg.source,
             ...(msg.sourceDocumentId ? { sourceDocumentId: msg.sourceDocumentId } : {}),
             ...(msg.hints ? { hints: msg.hints } : {}),
+            ...(msg.reimport ? { reimport: true } : {}),
             ...(sender.tab?.id !== undefined ? { tabId: sender.tab.id } : {}),
             waiters: [],
           });
@@ -127,6 +143,7 @@ export default defineBackground(() => {
     source: string;
     sourceDocumentId?: string;
     hints?: { title?: string; date?: string };
+    reimport?: boolean;
     tabId?: number;
     downloadId?: number;
     result?: ImportResult;
@@ -220,7 +237,7 @@ export default defineBackground(() => {
     };
     try {
       const r = await bridge.request(
-        { type: 'import', payload },
+        { type: 'import', payload, ...(entry.reimport ? { reimport: true } : {}) },
         {
           onProgress: (stage) => {
             if (entry.tabId !== undefined) void browser.tabs.sendMessage(entry.tabId, { type: 'import-progress', key: entry.token, stage }).catch(() => {});

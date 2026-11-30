@@ -64,7 +64,7 @@ export async function serveInbox(inbox: Inbox, options: ServeInboxOptions): Prom
           if (req.type === 'hello') options.onHello?.();
           if (req.type === 'hello') send({ type: 'hello', id: req.id, protocol: PROTOCOL_VERSION, receiver: options.receiver });
           else if (req.type === 'status') send({ type: 'status', id: req.id, imported: await inbox.importedSourceDocuments(req.source, req.sourceDocumentIds) });
-          else send({ type: 'import', id: req.id, outcome: await inbox.import(req.payload) });
+          else send({ type: 'import', id: req.id, outcome: await inbox.import(req.payload, { reimport: req.reimport ?? false }) });
         } catch (error) {
           const code = error instanceof ImportError ? error.code : 'internal';
           const message = error instanceof ImportError ? error.message : 'Import failed';

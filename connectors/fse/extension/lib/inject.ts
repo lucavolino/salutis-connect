@@ -5,7 +5,7 @@ import { BULK_TAG, BUTTON_TAG, createBulkBar, createImportButton, readableFill, 
 /** What the content script needs from the background (which owns the native bridge). */
 export interface BackgroundApi {
   /** onLaunching is called if Salutis was closed and is being started. */
-  importDocument(payload: BytesPayload, onLaunching?: () => void): Promise<'imported' | 'duplicate' | 'pending-confirmation' | 'queued'>;
+  importDocument(payload: BytesPayload, onLaunching?: () => void, reimport?: boolean): Promise<'imported' | 'duplicate' | 'pending-confirmation' | 'queued'>;
   /** Subset of IDs already imported; null if Salutis is not reachable. */
   status(source: string, ids: string[]): Promise<string[] | null>;
   /**
@@ -13,7 +13,7 @@ export interface BackgroundApi {
    * then resolve when the downloaded file has been imported.
    */
   importByClick?(
-    request: { source: string; sourceDocumentId?: string; hints?: { title?: string; date?: string } },
+    request: { source: string; sourceDocumentId?: string; hints?: { title?: string; date?: string }; reimport?: boolean },
     trigger: () => void,
     onLaunching?: () => void,
   ): Promise<'imported' | 'duplicate' | 'pending-confirmation' | 'queued'>;
@@ -47,22 +47,29 @@ export function attachToPortal(options: InjectOptions): { scan(): Promise<number
     ref.title || ref.date ? { ...(ref.title ? { title: ref.title.slice(0, 300) } : {}), ...(ref.date ? { date: ref.date } : {}) } : undefined;
 
   const onClick = async (ref: DocumentRef, button: ImportButton): Promise<boolean> => {
-    const ok = await importOne(ref, button);
+    // Pressing "Già importato" means "import it again": only identical content is skipped then.
+    const ok = await importOne(ref, button, button.state === 'imported');
     refreshBar();
     return ok;
   };
 
-  const importOne = async (ref: DocumentRef, button: ImportButton): Promise<boolean> => {
+  const importOne = async (ref: DocumentRef, button: ImportButton, reimport = false): Promise<boolean> => {
     button.setState('working');
+    const finished = (outcome: string) =>
+      outcome === 'queued'
+        ? button.setState('queued')
+        : reimport && outcome === 'duplicate'
+          ? button.setState('imported', 'È identico al documento che hai già in Salutis: nessuna copia in più.')
+          : button.setState('imported');
     try {
       if (adapter.manifest.downloadMode === 'click' && api.importByClick) {
         const hints = hintsFor(ref);
         const outcome = await api.importByClick(
-          { source, ...(ref.sourceDocumentId ? { sourceDocumentId: ref.sourceDocumentId } : {}), ...(hints ? { hints } : {}) },
+          { source, ...(ref.sourceDocumentId ? { sourceDocumentId: ref.sourceDocumentId } : {}), ...(hints ? { hints } : {}), ...(reimport ? { reimport: true } : {}) },
           () => adapter.triggerDownload(ref),
           () => button.setState('launching'),
         );
-        button.setState(outcome === 'queued' ? 'queued' : 'imported');
+        finished(outcome);
         return true;
       }
       const bytes = await adapter.fetchDocument(ref, location);
@@ -76,8 +83,8 @@ export function attachToPortal(options: InjectOptions): { scan(): Promise<number
         ...(ref.sourceDocumentId ? { sourceDocumentId: ref.sourceDocumentId } : {}),
         ...(ref.title || ref.date ? { hints: { ...(ref.title ? { title: ref.title.slice(0, 300) } : {}), ...(ref.date ? { date: ref.date } : {}) } } : {}),
       };
-      const outcome = await api.importDocument(payload, () => button.setState('launching'));
-      button.setState(outcome === 'queued' ? 'queued' : 'imported');
+      const outcome = await api.importDocument(payload, () => button.setState('launching'), reimport);
+      finished(outcome);
       return true;
     } catch (error) {
       const unavailable = error instanceof Error && error.name === 'BridgeUnavailableError';

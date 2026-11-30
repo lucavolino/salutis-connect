@@ -68,7 +68,7 @@ export class Inbox {
     this.#o = { maxBytes: MAX_FILE_BYTES, now: () => new Date(), ...options };
   }
 
-  async import(raw: unknown): Promise<'imported' | 'duplicate'> {
+  async import(raw: unknown, options: { reimport?: boolean } = {}): Promise<'imported' | 'duplicate'> {
     const parsed = ImportPayload.safeParse(raw);
     if (!parsed.success) throw new ImportError('invalid-payload', 'Payload does not match the import contract');
     const payload = parsed.data;
@@ -80,7 +80,7 @@ export class Inbox {
       sha = await sha256Hex(bytes);
       if (payload.sha256 && payload.sha256 !== sha) throw new ImportError('hash-mismatch', 'File changed in transit');
 
-      if (await this.#isDuplicate(payload, sha)) {
+      if (await this.#isDuplicate(payload, sha, options.reimport ?? false)) {
         await this.#record(payload, sha, 'duplicate');
         return 'duplicate';
       }
@@ -106,9 +106,9 @@ export class Inbox {
     return this.#o.store.importedSourceDocuments(source, ids);
   }
 
-  async #isDuplicate(payload: Payload, sha: string) {
+  async #isDuplicate(payload: Payload, sha: string, reimport: boolean) {
     if (await this.#o.store.hasHash(sha)) return true;
-    if (!payload.sourceDocumentId) return false;
+    if (reimport || !payload.sourceDocumentId) return false;
     const found = await this.#o.store.importedSourceDocuments(payload.source, [payload.sourceDocumentId]);
     return found.length > 0;
   }

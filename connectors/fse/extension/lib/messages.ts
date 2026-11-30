@@ -2,14 +2,17 @@ import type { BytesPayload } from '@salutis-connect/core';
 
 /** Messages from content scripts and popup to the background. Validated there. */
 export type ToBackground =
-  | { type: 'import'; payload: BytesPayload }
+  | { type: 'import'; payload: BytesPayload; reimport?: boolean }
   | { type: 'status'; source: string; ids: string[] }
   | { type: 'connector-needs-update'; source: string }
   | { type: 'hello' }
   /** Click mode, step 1: expect the next download from this tab to be this document. */
-  | { type: 'arm-download'; source: string; sourceDocumentId?: string; hints?: { title?: string; date?: string } }
+  | { type: 'arm-download'; source: string; sourceDocumentId?: string; hints?: { title?: string; date?: string }; reimport?: boolean }
   /** Click mode, step 2 (after clicking the portal's button): wait until the download is imported. */
-  | { type: 'await-download'; token: string };
+  | { type: 'await-download'; token: string }
+  /** The file was taken before it became a download: forget the armed download. */
+  | { type: 'disarm-download'; token: string }
+  | { type: 'has-downloads-permission' };
 
 export type FromBackground<T extends ToBackground['type']> = T extends 'import'
   ? { ok: true; outcome: 'imported' | 'duplicate' | 'pending-confirmation' | 'queued' } | { ok: false; error: string; unavailable: boolean }
@@ -21,7 +24,9 @@ export type FromBackground<T extends ToBackground['type']> = T extends 'import'
         ? { ok: true; token: string } | { ok: false; reason: 'permission' }
         : T extends 'await-download'
           ? { ok: true; outcome: 'imported' | 'duplicate' | 'pending-confirmation' | 'queued' } | { ok: false; error: string; unavailable: boolean }
-          : void;
+          : T extends 'has-downloads-permission'
+            ? boolean
+            : void;
 
 /** Background → content script, while an import is still running. Keyed by the document hash. */
 export type ImportProgress = { type: 'import-progress'; key: string; stage: 'launching-receiver' };

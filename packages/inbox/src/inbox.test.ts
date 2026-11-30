@@ -40,6 +40,19 @@ describe('Inbox', () => {
     }
   });
 
+  it('on re-import, an updated portal document comes in, an identical one does not', async () => {
+    const { inbox, delivered } = setup();
+    const base = { kind: 'bytes', source: 'fse-lazio', sourceDocumentId: 'DOC-1', fileName: 'a.pdf', mimeType: 'application/pdf' } as const;
+    const v1 = pdf('v1');
+    const v2 = pdf('v2');
+    const p1 = { ...base, sha256: await sha256Hex(v1), dataBase64: toBase64(v1) };
+    const p2 = { ...base, sha256: await sha256Hex(v2), dataBase64: toBase64(v2) };
+    expect(await inbox.import(p1)).toBe('imported');
+    expect(await inbox.import(p1, { reimport: true })).toBe('duplicate'); // identical
+    expect(await inbox.import(p2, { reimport: true })).toBe('imported'); // updated by the portal
+    expect(delivered).toHaveLength(2);
+  });
+
   it('reads path payloads itself and computes the hash', async () => {
     const { inbox, delivered } = setup();
     const file = path.join(tmp, 'referto.pdf');

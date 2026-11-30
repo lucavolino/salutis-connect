@@ -23,7 +23,11 @@ const RequestId = z.string().min(1).max(64);
 
 export const Request = z.discriminatedUnion('type', [
   z.object({ type: z.literal('hello'), id: RequestId, protocol: z.number().int() }).strict(),
-  z.object({ type: z.literal('import'), id: RequestId, payload: ImportPayload }).strict(),
+  /**
+   * reimport: the user asked to import again a document Salutis already has from this portal.
+   * Only identical content counts as a duplicate then; an updated document comes in.
+   */
+  z.object({ type: z.literal('import'), id: RequestId, payload: ImportPayload, reimport: z.boolean().optional() }).strict(),
   /** "Which of these documents are already imported?" Answered yes/no; the extension keeps no list. */
   z
     .object({

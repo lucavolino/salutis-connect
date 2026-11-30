@@ -8,20 +8,22 @@ describe('createImportButton', () => {
     const b = createImportButton(document, onClick);
     document.body.append(b.element);
     const button = b.element.shadowRoot!.querySelector('button')!;
-    expect(button.textContent).toBe('Importa in Salutis');
+    expect(button.querySelector('.main-label')!.textContent).toBe('Importa in Salutis');
     button.click();
     expect(onClick).toHaveBeenCalledOnce();
   });
 
-  it('shows "Già importato" and stops accepting clicks', () => {
+  it('shows "Già importato" and still offers to import again', () => {
     const onClick = vi.fn();
     const b = createImportButton(document, onClick);
     b.setState('imported');
     const button = b.element.shadowRoot!.querySelector('button')!;
-    expect(button.textContent).toBe('Già importato');
-    expect(button.disabled).toBe(true);
+    expect(button.querySelector('.main-label')!.textContent).toBe('Già importato');
+    expect((button.querySelector('.alt') as HTMLElement).dataset.label).toBe('Importa di nuovo');
+    expect(button.textContent).toBe('Già importato'); // the alternative label is CSS-only
+    expect(button.disabled).toBe(false);
     button.click();
-    expect(onClick).not.toHaveBeenCalled();
+    expect(onClick).toHaveBeenCalledOnce();
   });
 
   it('does not let the click reach the portal row', () => {
@@ -39,9 +41,9 @@ describe('createImportButton', () => {
     const b = createImportButton(document, () => {});
     const button = b.element.shadowRoot!.querySelector('button')!;
     b.setState('launching');
-    expect([button.textContent, button.disabled]).toEqual(['Apertura di Salutis…', true]);
+    expect([button.querySelector('.main-label')!.textContent, button.disabled]).toEqual(['Apertura di Salutis…', true]);
     b.setState('queued');
-    expect([button.textContent, button.disabled]).toEqual(['In coda per Salutis', true]);
+    expect([button.querySelector('.main-label')!.textContent, button.disabled]).toEqual(['In coda per Salutis', true]);
     expect(button.title).toMatch(/prossima apertura/);
   });
 });

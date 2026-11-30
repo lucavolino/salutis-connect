@@ -20,7 +20,7 @@ const adapter = createSelectorAdapter(manifest);
 function load() {
   document.documentElement.innerHTML = fixture('fse/document-list.html').replace(/^[\s\S]*?<html[^>]*>/, '');
 }
-const shadowText = (el: Element) => el.shadowRoot!.querySelector('button')!.textContent;
+const shadowText = (el: Element) => el.shadowRoot!.querySelector('button .main-label')!.textContent;
 
 let handle: ReturnType<typeof attachToPortal> | undefined;
 afterEach(() => {
@@ -141,5 +141,19 @@ describe('attachToPortal', () => {
     (bar.shadowRoot!.querySelector('.stop') as HTMLButtonElement).click();
     await run;
     expect(importDocument).toHaveBeenCalledTimes(1);
+  });
+
+  it('pressing "Già importato" imports again; identical content is not duplicated', async () => {
+    load();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(new TextEncoder().encode('%PDF-1.7\n')));
+    const importDocument = vi.fn(async (_p: unknown, _l?: () => void, _r?: boolean) => 'duplicate' as const);
+    handle = attachToPortal({ adapter, api: { importDocument, status: async () => ['DOC-0001'] }, doc: document, location });
+    await handle.scan();
+    const first = document.querySelector('salutis-import-button')!;
+    expect(shadowText(first)).toBe('Già importato');
+    first.shadowRoot!.querySelector('button')!.click();
+    await vi.waitFor(() => expect(importDocument).toHaveBeenCalledOnce());
+    expect(importDocument.mock.calls[0]![2]).toBe(true);
+    await vi.waitFor(() => expect(first.shadowRoot!.querySelector('button')!.title).toMatch(/identico/));
   });
 });

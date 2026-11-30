@@ -54,6 +54,14 @@ button:disabled { opacity: 1; }
   background: var(--halo-color-feedback-success-bg); color: var(--halo-color-feedback-success-text);
   border-color: var(--halo-color-feedback-success-bg);
 }
+/* Already imported, still clickable: on hover or keyboard focus it offers to import again. */
+.alt { display: none; }
+.alt::after { content: attr(data-label); }
+:host([data-state="imported"]) button:hover .main-label,
+:host([data-state="imported"]) button:focus-visible .main-label { display: none; }
+:host([data-state="imported"]) button:hover .alt,
+:host([data-state="imported"]) button:focus-visible .alt { display: inline; }
+:host([data-state="imported"]) button:hover { filter: none; background: var(--sc-fill, var(--halo-color-action-primary)); color: var(--halo-color-text-on-action); border-color: var(--sc-fill, var(--halo-color-action-primary)); }
 :host([data-state="error"]) button, :host([data-state="unavailable"]) button {
   background: var(--halo-color-surface-default); color: var(--halo-color-text-danger);
   border-color: var(--halo-color-border-default);
@@ -99,9 +107,15 @@ export function createImportButton(doc: Document, onClick: () => void): ImportBu
   let current: ButtonState = 'idle';
   const render = (detail?: string) => {
     host.dataset.state = current;
-    button.disabled = current === 'working' || current === 'launching' || current === 'imported' || current === 'queued';
-    button.innerHTML = current === 'imported' ? `${CHECK}<span></span>` : `${SYMBOL}<span></span>`;
-    button.querySelector('span')!.textContent = LABELS[current];
+    button.disabled = current === 'working' || current === 'launching' || current === 'queued';
+    button.innerHTML = current === 'imported' ? `${CHECK}<span class="main-label"></span><span class="alt"></span>` : `${SYMBOL}<span class="main-label"></span>`;
+    button.querySelector('.main-label')!.textContent = LABELS[current];
+    if (current === 'imported') {
+      (button.querySelector('.alt') as HTMLElement).dataset.label = 'Importa di nuovo';
+      button.setAttribute('aria-label', 'Già importato. Premi per importarlo di nuovo');
+    } else {
+      button.removeAttribute('aria-label');
+    }
     if (current === 'queued' && !detail) detail = 'Salutis era chiuso: il documento è salvato su questo computer e arriverà in Salutis alla prossima apertura.';
     if (detail) button.title = detail;
     else button.removeAttribute('title');
