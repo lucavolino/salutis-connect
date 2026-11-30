@@ -3,24 +3,22 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Salutis for FSE — permesso sui download</title>
+    <title>Salutis — permesso sui download</title>
     <meta name="manifest.type" content="page" />
   </head>
   <body>
     <main>
-      <h1>Permetti a Salutis di vedere i download</h1>
+      <h1>Un permesso, una volta sola</h1>
       <p>
-        Alcuni portali, come il Fascicolo del Lazio, scaricano i documenti con un loro pulsante.
-        Quando premi <strong>Importa in Salutis</strong>, l'estensione preme per te quel pulsante e
-        passa a Salutis il file appena scaricato, insieme a titolo e data del documento.
+        Il Fascicolo scarica i documenti con un suo pulsante. Per importarli, Salutis deve poter
+        vedere i file che scarichi da quel pulsante.
       </p>
-      <p>Per farlo serve il permesso di vedere i download del browser. Il file resta sul tuo computer.</p>
-      <p class="note">
-        Questo permesso non attiva la domanda «Importare in Salutis?» per tutti i PDF che scarichi:
-        quella si attiva a parte, dal popup dell'estensione.
-      </p>
-      <button id="grant" type="button">Consenti</button>
-      <p id="done" hidden>Fatto. Torna al portale e premi di nuovo <strong>Importa in Salutis</strong>.</p>
+      <p class="note">Il file resta sul tuo computer. Non attiva la domanda «Importare in Salutis?» su tutti gli altri PDF.</p>
+      <div class="actions">
+        <button id="grant" type="button">Consenti</button>
+        <button id="cancel" type="button" class="secondary">Annulla</button>
+      </div>
+      <p id="done" hidden>Fatto. Importo il documento…</p>
       <p id="denied" hidden>Permesso non concesso. Puoi riprovare quando vuoi.</p>
     </main>
     <script type="module" src="./main.ts"></script>

@@ -75,9 +75,7 @@ export default defineBackground(() => {
           return;
         }
         case 'arm-download': {
-          if (!(await hasDownloadsPermission())) {
-            // Permissions can only be granted from an extension page, after a click there.
-            await browser.tabs.create({ url: browser.runtime.getURL('/permission.html') });
+          if (!(await hasDownloadsPermission()) && !(await askDownloadsPermission(sender.tab?.windowId))) {
             sendResponse({ ok: false, reason: 'permission' });
             return;
           }
@@ -139,6 +137,48 @@ export default defineBackground(() => {
   const claimed = new Map<number, string>(); // download id → token
 
   const hasDownloadsPermission = () => browser.permissions.contains({ permissions: ['downloads'] });
+
+  /**
+   * Permissions can only be granted from an extension page, after a click there. A small
+   * window over the portal keeps the context: it closes itself once the permission is
+   * granted, and the import that asked for it carries on.
+   * Resolves true when granted, false if the window is closed without granting.
+   */
+  async function askDownloadsPermission(windowId?: number): Promise<boolean> {
+    const width = 460;
+    const height = 330;
+    let position = {};
+    try {
+      if (windowId !== undefined) {
+        const parent = await browser.windows.get(windowId);
+        position = {
+          left: Math.round((parent.left ?? 0) + ((parent.width ?? width) - width) / 2),
+          top: Math.round((parent.top ?? 0) + 120),
+        };
+      }
+    } catch {}
+    const win = await browser.windows.create({ url: browser.runtime.getURL('/permission.html'), type: 'popup', width, height, focused: true, ...position });
+    const winId = win?.id;
+    return new Promise((resolve) => {
+      const done = (granted: boolean) => {
+        browser.permissions.onAdded.removeListener(onAdded);
+        browser.windows.onRemoved.removeListener(onRemoved);
+        clearTimeout(timer);
+        resolve(granted);
+      };
+      const onAdded = async () => {
+        if (!(await hasDownloadsPermission())) return;
+        enableDownloadListeners();
+        done(true);
+        // Let the page say "Fatto" for a moment, then close it.
+        setTimeout(() => winId !== undefined && browser.windows.remove(winId).catch(() => {}), 1200);
+      };
+      const onRemoved = (id: number) => id === winId && done(false);
+      const timer = setTimeout(() => done(false), 5 * 60_000);
+      browser.permissions.onAdded.addListener(onAdded);
+      browser.windows.onRemoved.addListener(onRemoved);
+    });
+  }
 
   function finish(entry: Armed, result: ImportResult) {
     entry.result = result;

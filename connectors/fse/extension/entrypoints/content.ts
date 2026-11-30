@@ -37,7 +37,7 @@ export default defineContentScript({
         async importByClick(request, trigger, onLaunching) {
           const armed = await send({ type: 'arm-download', ...request });
           if (!armed.ok) {
-            throw new Error('Consenti a Salutis di vedere i download nella scheda che si è appena aperta, poi premi di nuovo «Importa in Salutis».');
+            throw new Error('Senza il permesso sui download Salutis non può importare da questo portale. Premi di nuovo per riprovare.');
           }
           if (onLaunching) launching.set(armed.token, onLaunching);
           trigger(); // the portal downloads the file as it always does
