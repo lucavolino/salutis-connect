@@ -21,6 +21,10 @@ const PortalSelectors = z
     title: Selector.optional(),
     /** Inside a row: the document date. */
     date: Selector.optional(),
+    /** Inside a row: put the import button right before this element (default: right after the download element). */
+    insertBefore: Selector.optional(),
+    /** Inside a row: an element whose shape (height, radius, padding, font) the import button copies, filled. */
+    styleLike: Selector.optional(),
     /** Attribute on the row or download element that holds the portal's document ID. */
     documentIdAttribute: z.string().regex(/^[a-z][a-z0-9-]*$/).optional(),
     /**

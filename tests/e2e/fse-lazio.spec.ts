@@ -76,8 +76,14 @@ test('the button appears on each card of the documents page', async () => {
   const buttons = tab.locator('.documents-card salutis-import-button button');
   await expect(buttons).toHaveCount(3);
   await expect(buttons.first()).toHaveText('Importa in Salutis');
-  // It sits right after the portal's own "Scarica".
-  await expect(tab.locator('.ui-document-download-row + salutis-import-button')).toHaveCount(3);
+  // It sits right before "Apri documento" and copies its shape, filled with the portal's colour.
+  await expect(tab.locator('salutis-import-button + .ui-document-cta')).toHaveCount(3);
+  const [ours, cta] = await Promise.all([
+    buttons.first().evaluate((b) => { const s = getComputedStyle(b); return { h: Math.round(b.getBoundingClientRect().height), r: s.borderRadius, f: s.fontFamily, bg: s.backgroundColor }; }),
+    tab.locator('.ui-document-cta').first().evaluate((a) => { const s = getComputedStyle(a); return { h: Math.round(a.getBoundingClientRect().height), r: s.borderRadius, f: s.fontFamily, border: s.borderTopColor }; }),
+  ]);
+  expect(ours).toEqual({ h: cta.h, r: cta.r, f: cta.f, bg: cta.border });
+  await tab.screenshot({ path: test.info().outputPath('lazio-card.png'), clip: { x: 0, y: 0, width: 1100, height: 420 } });
   await tab.close();
 });
 

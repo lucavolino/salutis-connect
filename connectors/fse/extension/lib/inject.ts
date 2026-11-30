@@ -82,10 +82,19 @@ export function attachToPortal(options: InjectOptions): { scan(): Promise<number
     for (const ref of refs) {
       // Skip only if our button is really there: a framework (React on the FSE Lazio) may redraw a
       // card and drop it, and then it must come back.
-      if (ref.download.nextElementSibling?.tagName.toLowerCase() === BUTTON_TAG || ref.download.parentElement?.querySelector(BUTTON_TAG)) continue;
+      if (ref.row.querySelector(BUTTON_TAG)) continue;
       ref.row.setAttribute(ROW_MARK, '');
       const button = createImportButton(doc, () => void onClick(ref, button));
-      ref.download.insertAdjacentElement('afterend', button.element);
+      const selectors = adapter.manifest.selectors;
+      const before = selectors?.insertBefore ? ref.row.querySelector(selectors.insertBefore) : null;
+      if (before) {
+        button.element.dataset.placement = 'before';
+        before.insertAdjacentElement('beforebegin', button.element);
+      } else {
+        ref.download.insertAdjacentElement('afterend', button.element);
+      }
+      const model = selectors?.styleLike ? ref.row.querySelector(selectors.styleLike) : null;
+      if (model) button.styleLike(model);
       buttons.set(ref.row, { button, ref });
       fresh.push(ref);
     }

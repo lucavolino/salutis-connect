@@ -14,6 +14,8 @@
     "downloadButton": ".ui-document-download-row",
     "title": "h3 a",
     "date": ".ui-document-header",
+    "insertBefore": ".ui-document-cta",
+    "styleLike": ".ui-document-cta",
     "documentId": { "selector": "h3 a[href]", "attribute": "href", "pattern": "/([^/?#]+)/?(?:[?#].*)?$" }
   },
   "dateFormat": "dd/mm/yyyy",

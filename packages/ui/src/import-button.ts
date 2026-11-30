@@ -13,6 +13,8 @@ const LABELS: Record<ButtonState, string> = {
 };
 
 const CHECK = '<svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+/** The Salutis Connect symbol, so the button is recognisable whatever shape it copies. */
+const SYMBOL = '<svg aria-hidden="true" viewBox="34 30 192 192" width="16" height="16"><path fill="currentColor" fill-rule="evenodd" transform="rotate(-36 128 128)" d="M103.42 100.94C118.52 119.59 134.37 117.07 149.47 98.42A47 47 0 1 1 149.47 157.58C134.37 138.93 118.52 136.41 103.42 155.06A43 43 0 1 1 103.42 100.94ZM166 128a20 20 0 1 0 40 0a20 20 0 1 0 -40 0Z"/></svg>';
 
 /*
  * Styles live in a shadow root so the portal's CSS cannot restyle the button and
@@ -22,14 +24,24 @@ const CHECK = '<svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14
  */
 const STYLE = `
 :host { all: initial; display: inline-block; margin-inline-start: 8px; vertical-align: middle; ${cssVariables(light)} }
+:host([data-placement="before"]) { margin-inline: auto 12px; }
 @media (prefers-color-scheme: dark) { :host { ${cssVariables(dark)} } }
 button {
-  font: 600 13px/1 var(--halo-font-family-ui);
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 8px 12px; border-radius: 999px; border: 1px solid transparent;
-  background: var(--halo-color-action-primary); color: var(--halo-color-text-on-action);
+  font-family: var(--sc-font, var(--halo-font-family-ui));
+  font-size: var(--sc-size, 13px);
+  font-weight: var(--sc-weight, 600);
+  letter-spacing: var(--sc-tracking, normal);
+  line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  box-sizing: border-box;
+  min-height: var(--sc-height, auto);
+  padding: var(--sc-padding, 8px 12px);
+  border-radius: var(--sc-radius, 999px);
+  border: var(--sc-border-width, 1px) solid var(--sc-fill, var(--halo-color-action-primary));
+  background: var(--sc-fill, var(--halo-color-action-primary)); color: var(--halo-color-text-on-action);
+  white-space: nowrap;
 }
-button:hover:not(:disabled) { background: var(--halo-color-action-primary-hover); }
+button:hover:not(:disabled) { filter: brightness(0.92); }
 button:focus-visible { outline: 2px solid var(--halo-color-focus-outline); outline-offset: 2px; }
 button:disabled { opacity: 1; }
 :host([data-state="working"]) button, :host([data-state="launching"]) button { opacity: .75; }
@@ -39,6 +51,7 @@ button:disabled { opacity: 1; }
 }
 :host([data-state="imported"]) button {
   background: var(--halo-color-feedback-success-bg); color: var(--halo-color-feedback-success-text);
+  border-color: var(--halo-color-feedback-success-bg);
 }
 :host([data-state="error"]) button, :host([data-state="unavailable"]) button {
   background: var(--halo-color-surface-default); color: var(--halo-color-text-danger);
@@ -50,6 +63,24 @@ export interface ImportButton {
   readonly element: HTMLElement;
   setState(state: ButtonState, detail?: string): void;
   readonly state: ButtonState;
+  /** Copies the shape of a portal element (height, radius, padding, font), filled with its colour. */
+  styleLike(element: Element): void;
+}
+
+function luminance(rgb: string): number | null {
+  const m = rgb.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+  if (!m || (m[4] !== undefined && Number(m[4]) < 0.5)) return null;
+  const c = [m[1], m[2], m[3]].map((v) => {
+    const x = Number(v) / 255;
+    return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+
+/** The portal's accent colour, if white text on it is readable (WCAG AA); otherwise null and Halo blue is used. */
+export function readableFill(color: string): string | null {
+  const l = luminance(color);
+  return l !== null && 1.05 / (l + 0.05) >= 4.5 ? color : null;
 }
 
 /** Marks elements we inserted, so re-scans after DOM changes never add a second button. */
@@ -68,7 +99,7 @@ export function createImportButton(doc: Document, onClick: () => void): ImportBu
   const render = (detail?: string) => {
     host.dataset.state = current;
     button.disabled = current === 'working' || current === 'launching' || current === 'imported' || current === 'queued';
-    button.innerHTML = current === 'imported' ? `${CHECK}<span></span>` : '<span></span>';
+    button.innerHTML = current === 'imported' ? `${CHECK}<span></span>` : `${SYMBOL}<span></span>`;
     button.querySelector('span')!.textContent = LABELS[current];
     if (current === 'queued' && !detail) detail = 'Salutis era chiuso: il documento è salvato su questo computer e arriverà in Salutis alla prossima apertura.';
     if (detail) button.title = detail;
@@ -90,6 +121,25 @@ export function createImportButton(doc: Document, onClick: () => void): ImportBu
     setState(state, detail) {
       current = state;
       render(detail);
+    },
+    styleLike(element) {
+      const view = element.ownerDocument.defaultView;
+      if (!view) return;
+      const cs = view.getComputedStyle(element);
+      const vars: Record<string, string> = {
+        '--sc-font': cs.fontFamily,
+        '--sc-size': cs.fontSize,
+        '--sc-weight': cs.fontWeight,
+        '--sc-tracking': cs.letterSpacing,
+        '--sc-radius': cs.borderRadius,
+        '--sc-border-width': cs.borderTopWidth,
+        '--sc-padding': `${cs.paddingTop} ${cs.paddingRight} ${cs.paddingBottom} ${cs.paddingLeft}`,
+      };
+      const height = (element as HTMLElement).getBoundingClientRect?.().height;
+      if (height) vars['--sc-height'] = `${Math.round(height)}px`;
+      const fill = readableFill(cs.borderTopColor) ?? readableFill(cs.color);
+      if (fill) vars['--sc-fill'] = fill;
+      for (const [k, v] of Object.entries(vars)) if (v) host.style.setProperty(k, v);
     },
   };
 }
