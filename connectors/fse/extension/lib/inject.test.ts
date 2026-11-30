@@ -104,4 +104,42 @@ describe('attachToPortal', () => {
     await handle.scan();
     expect(document.querySelectorAll('salutis-import-button')).toHaveLength(3);
   });
+
+  it('"Importa tutti" imports, one at a time, what is on the page and not yet in Salutis', async () => {
+    load();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(new TextEncoder().encode('%PDF-1.7\n')));
+    let concurrent = 0;
+    let maxConcurrent = 0;
+    const importDocument = vi.fn(async () => {
+      concurrent++;
+      maxConcurrent = Math.max(maxConcurrent, concurrent);
+      await new Promise((r) => setTimeout(r, 5));
+      concurrent--;
+      return 'imported' as const;
+    });
+    handle = attachToPortal({ adapter, api: { importDocument, status: async () => ['DOC-0002'] }, doc: document, location, bulkPauseMs: 1 });
+    await handle.scan();
+    const bar = document.querySelector('salutis-bulk-bar')!;
+    // Two of three documents are not in Salutis yet (DOC-0003 has no direct link but still counts).
+    expect(bar.shadowRoot!.querySelector('.start')!.textContent).toBe('Importa tutti in Salutis (2)');
+    expect(bar.nextElementSibling?.tagName.toLowerCase()).toBe('tbody'); // above the list
+    await handle.importAll();
+    expect(maxConcurrent).toBe(1);
+    expect(importDocument).toHaveBeenCalledTimes(1); // DOC-0003 fails: javascript: link
+    expect(bar.shadowRoot!.querySelector('.main')!.textContent).toBe('Importati 1 documento, 1 non importati.');
+  });
+
+  it('stops when asked', async () => {
+    load();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(new TextEncoder().encode('%PDF-1.7\n')));
+    const importDocument = vi.fn(async () => 'imported' as const);
+    handle = attachToPortal({ adapter, api: { importDocument, status: async () => [] }, doc: document, location, bulkPauseMs: 400 });
+    await handle.scan();
+    const bar = document.querySelector('salutis-bulk-bar')!;
+    const run = handle.importAll();
+    await vi.waitFor(() => expect(importDocument).toHaveBeenCalledTimes(1));
+    (bar.shadowRoot!.querySelector('.stop') as HTMLButtonElement).click();
+    await run;
+    expect(importDocument).toHaveBeenCalledTimes(1);
+  });
 });

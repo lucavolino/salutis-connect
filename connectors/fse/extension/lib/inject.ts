@@ -1,6 +1,6 @@
 import { sha256Hex, toBase64, type BytesPayload } from '@salutis-connect/core';
 import type { DocumentRef, PortalAdapter } from '@salutis-connect/sdk';
-import { BUTTON_TAG, createImportButton, type ImportButton } from '@salutis-connect/ui';
+import { BULK_TAG, BUTTON_TAG, createBulkBar, createImportButton, readableFill, type BulkBar, type ImportButton } from '@salutis-connect/ui';
 
 /** What the content script needs from the background (which owns the native bridge). */
 export interface BackgroundApi {
@@ -27,6 +27,8 @@ export interface InjectOptions {
   /** Called when the portal is recognised but no document rows are found after the page settles. */
   onNoDocuments?(): void;
   debounceMs?: number;
+  /** Pause between documents in "Importa tutti", to go easy on the portal. */
+  bulkPauseMs?: number;
 }
 
 const ROW_MARK = 'data-salutis-connect';
@@ -36,7 +38,7 @@ function fileNameFor(ref: DocumentRef): string {
   return `${ref.date ? `${ref.date} ` : ''}${base}.pdf`;
 }
 
-export function attachToPortal(options: InjectOptions): { scan(): Promise<number>; stop(): void } {
+export function attachToPortal(options: InjectOptions): { scan(): Promise<number>; stop(): void; importAll(): Promise<void> } {
   const { adapter, api, doc, location } = options;
   const source = adapter.manifest.id;
   const buttons = new Map<Element, { button: ImportButton; ref: DocumentRef }>();
@@ -44,7 +46,13 @@ export function attachToPortal(options: InjectOptions): { scan(): Promise<number
   const hintsFor = (ref: DocumentRef) =>
     ref.title || ref.date ? { ...(ref.title ? { title: ref.title.slice(0, 300) } : {}), ...(ref.date ? { date: ref.date } : {}) } : undefined;
 
-  const onClick = async (ref: DocumentRef, button: ImportButton) => {
+  const onClick = async (ref: DocumentRef, button: ImportButton): Promise<boolean> => {
+    const ok = await importOne(ref, button);
+    refreshBar();
+    return ok;
+  };
+
+  const importOne = async (ref: DocumentRef, button: ImportButton): Promise<boolean> => {
     button.setState('working');
     try {
       if (adapter.manifest.downloadMode === 'click' && api.importByClick) {
@@ -55,7 +63,7 @@ export function attachToPortal(options: InjectOptions): { scan(): Promise<number
           () => button.setState('launching'),
         );
         button.setState(outcome === 'queued' ? 'queued' : 'imported');
-        return;
+        return true;
       }
       const bytes = await adapter.fetchDocument(ref, location);
       const payload: BytesPayload = {
@@ -70,11 +78,73 @@ export function attachToPortal(options: InjectOptions): { scan(): Promise<number
       };
       const outcome = await api.importDocument(payload, () => button.setState('launching'));
       button.setState(outcome === 'queued' ? 'queued' : 'imported');
+      return true;
     } catch (error) {
       const unavailable = error instanceof Error && error.name === 'BridgeUnavailableError';
       button.setState(unavailable ? 'unavailable' : 'error', error instanceof Error ? error.message : undefined);
+      return false;
     }
   };
+
+  // ── "Importa tutti": the documents currently on the page (after the portal's filters) ──
+  let bar: BulkBar | null = null;
+  let running = false;
+  let stopRequested = false;
+  const DONE_STATES = new Set(['imported', 'queued', 'working', 'launching']);
+  const onPage = () => [...buttons.entries()].filter(([row]) => row.isConnected).map(([, v]) => v);
+  const toImport = () => onPage().filter(({ button }) => !DONE_STATES.has(button.state));
+
+  /** The summary of the last run stays until the page changes (e.g. another filter). */
+  let lastRun: { mode: 'finished'; imported: number; failed: number; remaining: number } | null = null;
+
+  function refreshBar() {
+    if (!bar || running) return;
+    const remaining = toImport().length;
+    if (lastRun && lastRun.remaining === remaining) return bar.setState(lastRun);
+    lastRun = null;
+    bar.setState({ mode: 'idle', remaining });
+  }
+
+  function ensureBar(refs: DocumentRef[]) {
+    const first = refs[0];
+    if (!first) return;
+    const list = first.row.parentElement;
+    if (!list) return;
+    if (bar?.element.isConnected && bar.element.nextElementSibling === list) return;
+    bar?.element.remove();
+    lastRun = null;
+    bar = createBulkBar(doc, { onStart: () => void importAll(), onStop: () => (stopRequested = true) });
+    const selectors = adapter.manifest.selectors;
+    const model = selectors?.styleLike ? first.row.querySelector(selectors.styleLike) : null;
+    if (model && doc.defaultView) {
+      const cs = doc.defaultView.getComputedStyle(model);
+      bar.matchButton(readableFill(cs.borderTopColor) ?? readableFill(cs.color), cs.borderRadius || null);
+    }
+    list.insertAdjacentElement('beforebegin', bar.element);
+  }
+
+  async function importAll() {
+    if (running) return;
+    const items = toImport();
+    if (items.length === 0) return refreshBar();
+    running = true;
+    stopRequested = false;
+    let imported = 0;
+    let failed = 0;
+    for (const [i, { ref, button }] of items.entries()) {
+      if (stopRequested) break;
+      bar?.setState({ mode: 'running', done: i, total: items.length });
+      if (DONE_STATES.has(button.state)) continue; // imported by hand meanwhile
+      if (await importOne(ref, button)) imported++;
+      else failed++;
+      // A failed bridge stops the run: the next ones would fail the same way.
+      if (button.state === 'unavailable') break;
+      if (i < items.length - 1 && !stopRequested) await new Promise((r) => setTimeout(r, options.bulkPauseMs ?? 800));
+    }
+    running = false;
+    lastRun = { mode: 'finished', imported, failed, remaining: toImport().length };
+    bar?.setState(lastRun);
+  }
 
   const scanOnce = async (): Promise<number> => {
     const refs = adapter.listDocuments(doc);
@@ -105,6 +175,7 @@ export function attachToPortal(options: InjectOptions): { scan(): Promise<number
       buttons.set(ref.row, { button, ref });
       fresh.push(ref);
     }
+    ensureBar(refs);
     const ids = fresh.map((r) => r.sourceDocumentId).filter((id): id is string => Boolean(id));
     if (ids.length) {
       const imported = await api.status(source, ids).catch(() => null);
@@ -113,6 +184,7 @@ export function attachToPortal(options: InjectOptions): { scan(): Promise<number
         for (const ref of fresh) if (ref.sourceDocumentId && set.has(ref.sourceDocumentId)) buttons.get(ref.row)?.button.setState('imported');
       }
     }
+    refreshBar();
     return refs.length;
   };
 
@@ -132,7 +204,7 @@ export function attachToPortal(options: InjectOptions): { scan(): Promise<number
 
   // Portals load lists dynamically: watch for changes, but ignore our own insertions.
   const observer = new MutationObserver((mutations) => {
-    const ours = mutations.every((m) => [...m.addedNodes].every((n) => (n as Element).tagName?.toLowerCase() === BUTTON_TAG));
+    const ours = mutations.every((m) => [...m.addedNodes, ...m.removedNodes].every((n) => [BUTTON_TAG, BULK_TAG].includes((n as Element).tagName?.toLowerCase())));
     if (!ours) schedule();
   });
   observer.observe(doc.body, { childList: true, subtree: true });
@@ -148,6 +220,7 @@ export function attachToPortal(options: InjectOptions): { scan(): Promise<number
 
   return {
     scan,
+    importAll,
     stop() {
       observer.disconnect();
       clearTimeout(timer);

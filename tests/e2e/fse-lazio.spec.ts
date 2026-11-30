@@ -60,6 +60,10 @@ test.beforeAll(async () => {
     if (url.pathname === '/it/my-area/tutti-i-documenti') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: page });
     const m = url.pathname.match(/^\/it\/api-sintetica\/documenti\/(SYN-LZ-\d+)$/);
     if (m) return route.fulfill({ contentType: 'application/pdf', body: makePdf([`Documento sintetico ${m[1]}`]) });
+    // A "filtered" view with other documents, for "Importa tutti".
+    if (url.pathname === '/it/my-area/referti') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: page.replaceAll('SYN-LZ-', 'SYN-BK-') });
+    const bk = url.pathname.match(/^\/it\/api-sintetica\/documenti\/(SYN-BK-\d+)$/);
+    if (bk) return route.fulfill({ contentType: 'application/pdf', body: makePdf([`Documento sintetico ${bk[1]}`]) });
     if (url.pathname === '/it') return route.fulfill({ contentType: 'text/html', body: '<html><body><h1>Home sintetica</h1></body></html>' });
     return route.fulfill({ status: 404, body: '' });
   });
@@ -120,6 +124,28 @@ test('two imports in a row each get their own file', async () => {
   await expect(buttons.nth(2)).toHaveText('Già importato', { timeout: 20_000 });
   expect(delivered.map((d) => d.id)).toEqual(['SYN-LZ-0001', 'SYN-LZ-0002', 'SYN-LZ-0003']);
   await tab.close();
+});
+
+test('"Importa tutti" imports every document of the (filtered) page, one by one', async () => {
+  const tab = await context.newPage();
+  await tab.goto('https://salutelazio.it/it/my-area/referti');
+  const bar = tab.locator('salutis-bulk-bar');
+  await expect(bar.locator('.start')).toHaveText('Importa tutti in Salutis (3)');
+  await tab.setViewportSize({ width: 1200, height: 640 });
+  await tab.screenshot({ path: test.info().outputPath('bulk-before.png') });
+  await bar.locator('.start').click();
+  const buttons = tab.locator('.documents-card salutis-import-button button');
+  for (let i = 0; i < 3; i++) await expect(buttons.nth(i)).toHaveText('Già importato', { timeout: 20_000 });
+  await expect(bar.locator('.main')).toHaveText('Importati 3 documenti.');
+  await tab.screenshot({ path: test.info().outputPath('bulk-after.png') });
+  expect(delivered.filter((d) => d.id?.startsWith('SYN-BK-')).map((d) => d.id)).toEqual(['SYN-BK-0001', 'SYN-BK-0002', 'SYN-BK-0003']);
+  await tab.close();
+});
+
+test('the copies the portal put in Downloads are removed once Salutis has the documents', async () => {
+  const worker = context.serviceWorkers()[0]!;
+  const left = await worker.evaluate(async () => (await chrome.downloads.search({})).filter((d) => d.exists && d.state === 'complete').length);
+  expect(left).toBe(0);
 });
 
 test('the home page of the site gets no buttons and no "connector needs update" warning', async () => {

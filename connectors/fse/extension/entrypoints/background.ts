@@ -227,11 +227,27 @@ export default defineBackground(() => {
           },
         },
       );
-      if (r.type === 'import') finish(entry, { ok: true, outcome: r.outcome });
+      if (r.type === 'import') {
+        // The user asked to import, not to download: once Salutis has its own copy, the file
+        // the portal put in Downloads is a duplicate. Kept if the document is only queued
+        // (Salutis will read it from there later) or if anything failed.
+        if ((r.outcome === 'imported' || r.outcome === 'duplicate') && entry.downloadId !== undefined) await removeDownload(entry.downloadId);
+        finish(entry, { ok: true, outcome: r.outcome });
+      }
       else finish(entry, { ok: false, error: r.type === 'error' ? r.message : 'Risposta inattesa', unavailable: r.type === 'error' && r.code === 'receiver-unavailable' });
     } catch (e) {
       finish(entry, { ok: false, error: e instanceof Error ? e.message : 'Errore', unavailable: e instanceof BridgeUnavailableError });
     }
+  }
+
+  /** Deletes a download made on the user's behalf, and removes it from Chrome's download list. */
+  async function removeDownload(id: number) {
+    try {
+      await browser.downloads.removeFile(id);
+    } catch {}
+    try {
+      await browser.downloads.erase({ id });
+    } catch {}
   }
 
   const offered = new Map<string, number>(); // notification id → download id
