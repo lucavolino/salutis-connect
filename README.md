@@ -1,4 +1,8 @@
-# Salutis Connect
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/salutis-connect-logo-dark.svg">
+  <img src="docs/brand/salutis-connect-logo.svg" alt="Salutis Connect" height="56">
+</picture>
+
 
 **Your health. Your data. Your control.**
 

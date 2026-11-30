@@ -66,7 +66,10 @@
 
 <main style={cssVars}>
   <header>
-    <h1>Salutis for FSE</h1>
+    <h1>
+      <svg class="symbol" viewBox="34 30 192 192" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" transform="rotate(-36 128 128)" d="M103.42 100.94C118.52 119.59 134.37 117.07 149.47 98.42A47 47 0 1 1 149.47 157.58C134.37 138.93 118.52 136.41 103.42 155.06A43 43 0 1 1 103.42 100.94ZM166 128a20 20 0 1 0 40 0a20 20 0 1 0 -40 0Z" /></svg>
+      Salutis for FSE
+    </h1>
     <p class="status" class:ok={salutis?.reachable}>
       {#if salutis === null}
         Verifica di Salutis in corso…
@@ -134,7 +137,9 @@
     font-family: var(--halo-font-family-ui); color: var(--halo-color-text-primary);
     background: var(--halo-color-surface-canvas);
   }
-  h1 { font-size: 16px; margin: 0 0 4px; }
+  h1 { font-size: 16px; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
+  .symbol { width: 22px; height: 22px; color: var(--halo-color-action-primary); }
+  a { color: var(--halo-color-text-link); }
   h2 { font-size: 13px; margin: 0 0 6px; }
   section { background: var(--halo-color-surface-default); border: 1px solid var(--halo-color-border-default); border-radius: 12px; padding: 12px; margin-top: 12px; }
   ul { list-style: none; padding: 0; margin: 0; }

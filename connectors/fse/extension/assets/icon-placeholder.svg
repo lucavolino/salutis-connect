@@ -1,9 +1,0 @@
-<!-- PLACEHOLDER icon until the Connect symbol is designed (see docs/specifiche.md §17). -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <rect width="128" height="128" rx="28" fill="#1E7DA9"/>
-  <g fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round">
-    <path d="M58 40 A26 26 0 1 0 58 88"/>
-    <path d="M70 40 A26 26 0 1 1 70 88"/>
-    <path d="M50 64 H78"/>
-  </g>
-</svg>
