@@ -2,7 +2,7 @@ import { BytesPayload } from '@salutis-connect/core';
 import { BridgeClient, BridgeUnavailableError, type PortLike } from '@salutis-connect/native-bridge/extension';
 import { shouldOffer, toPathPayload } from '@salutis-connect/fse-universal';
 import { activePortals } from '../lib/connectors';
-import type { ToBackground } from '../lib/messages';
+import { UNIVERSAL_FLAG, type ToBackground } from '../lib/messages';
 
 export default defineBackground(() => {
   const bridge = new BridgeClient((name) => browser.runtime.connectNative(name) as unknown as PortLike, {
@@ -63,7 +63,7 @@ export default defineBackground(() => {
               { type: 'import', payload: payload.data },
               {
                 onProgress: (stage) => {
-                  if (tabId !== undefined) void browser.tabs.sendMessage(tabId, { type: 'import-progress', sha256: payload.data.sha256, stage }).catch(() => {});
+                  if (tabId !== undefined) void browser.tabs.sendMessage(tabId, { type: 'import-progress', key: payload.data.sha256, stage }).catch(() => {});
                 },
               },
             );
@@ -72,6 +72,31 @@ export default defineBackground(() => {
           } catch (e) {
             sendResponse({ ok: false, error: e instanceof Error ? e.message : 'Errore', unavailable: e instanceof BridgeUnavailableError });
           }
+          return;
+        }
+        case 'arm-download': {
+          if (!(await hasDownloadsPermission())) {
+            // Permissions can only be granted from an extension page, after a click there.
+            await browser.tabs.create({ url: browser.runtime.getURL('/permission.html') });
+            sendResponse({ ok: false, reason: 'permission' });
+            return;
+          }
+          enableDownloadListeners();
+          const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+          armed.set(token, {
+            token,
+            at: Date.now(),
+            source: msg.source,
+            ...(msg.sourceDocumentId ? { sourceDocumentId: msg.sourceDocumentId } : {}),
+            ...(msg.hints ? { hints: msg.hints } : {}),
+            ...(sender.tab?.id !== undefined ? { tabId: sender.tab.id } : {}),
+            waiters: [],
+          });
+          sendResponse({ ok: true, token });
+          return;
+        }
+        case 'await-download': {
+          sendResponse(await waitForArmed(msg.token));
           return;
         }
         case 'connector-needs-update': {
@@ -89,11 +114,107 @@ export default defineBackground(() => {
     return true; // async response
   });
 
-  // ── Universal Import: only if the user granted the optional `downloads` permission ──
+  // ── Downloads ──
+  // The optional `downloads` permission serves two features, each turned on separately:
+  //  - click-mode connectors (e.g. FSE Lazio): the extension presses the portal's own
+  //    "Scarica" and imports exactly that download, with the document's title, date and ID;
+  //  - Universal Import (flag in storage): ask "Importare in Salutis?" for every downloaded PDF.
+
+  type ImportResult =
+    | { ok: true; outcome: 'imported' | 'duplicate' | 'pending-confirmation' | 'queued' }
+    | { ok: false; error: string; unavailable: boolean };
+  type Armed = {
+    token: string;
+    at: number;
+    source: string;
+    sourceDocumentId?: string;
+    hints?: { title?: string; date?: string };
+    tabId?: number;
+    downloadId?: number;
+    result?: ImportResult;
+    waiters: ((r: ImportResult) => void)[];
+  };
+  const ARM_WINDOW_MS = 30_000;
+  const armed = new Map<string, Armed>();
+  const claimed = new Map<number, string>(); // download id → token
+
+  const hasDownloadsPermission = () => browser.permissions.contains({ permissions: ['downloads'] });
+
+  function finish(entry: Armed, result: ImportResult) {
+    entry.result = result;
+    for (const w of entry.waiters.splice(0)) w(result);
+    setTimeout(() => armed.delete(entry.token), 60_000);
+  }
+
+  function waitForArmed(token: string): Promise<ImportResult> {
+    const entry = armed.get(token);
+    if (!entry) return Promise.resolve({ ok: false, error: 'Richiesta scaduta: riprova.', unavailable: false });
+    if (entry.result) return Promise.resolve(entry.result);
+    return new Promise((resolve) => {
+      entry.waiters.push(resolve);
+      // No download started: the portal may have opened the document in a tab instead.
+      setTimeout(() => {
+        if (!entry.result && entry.downloadId === undefined) {
+          finish(entry, { ok: false, error: 'Il portale non ha scaricato il file. Se l’ha aperto in una scheda, scaricalo da lì: lo puoi importare con l’importazione dai download.', unavailable: false });
+        }
+      }, ARM_WINDOW_MS);
+    });
+  }
+
+  /** The first download that starts after arming belongs to the armed document. */
+  function onDownloadCreated(item: { id: number; incognito?: boolean; startTime?: string }) {
+    if (item.incognito) return;
+    const now = Date.now();
+    const entry = [...armed.values()].find((e) => e.downloadId === undefined && !e.result && now - e.at < ARM_WINDOW_MS);
+    if (!entry) return;
+    entry.downloadId = item.id;
+    claimed.set(item.id, entry.token);
+  }
+
+  async function importClaimed(entry: Armed, item: { filename: string; mime?: string }) {
+    const payload = {
+      ...toPathPayload(item as never),
+      source: entry.source,
+      ...(entry.sourceDocumentId ? { sourceDocumentId: entry.sourceDocumentId } : {}),
+      ...(entry.hints ? { hints: entry.hints } : {}),
+    };
+    try {
+      const r = await bridge.request(
+        { type: 'import', payload },
+        {
+          onProgress: (stage) => {
+            if (entry.tabId !== undefined) void browser.tabs.sendMessage(entry.tabId, { type: 'import-progress', key: entry.token, stage }).catch(() => {});
+          },
+        },
+      );
+      if (r.type === 'import') finish(entry, { ok: true, outcome: r.outcome });
+      else finish(entry, { ok: false, error: r.type === 'error' ? r.message : 'Risposta inattesa', unavailable: r.type === 'error' && r.code === 'receiver-unavailable' });
+    } catch (e) {
+      finish(entry, { ok: false, error: e instanceof Error ? e.message : 'Errore', unavailable: e instanceof BridgeUnavailableError });
+    }
+  }
+
   const offered = new Map<string, number>(); // notification id → download id
 
   async function onDownloadChanged(delta: { id: number; state?: { current?: string } }) {
+    const token = claimed.get(delta.id);
+    if (token) {
+      const entry = armed.get(token);
+      if (delta.state?.current === 'interrupted' && entry) {
+        claimed.delete(delta.id);
+        finish(entry, { ok: false, error: 'Il download dal portale non è andato a buon fine.', unavailable: false });
+        return;
+      }
+      if (delta.state?.current !== 'complete' || !entry) return;
+      claimed.delete(delta.id);
+      const [item] = await browser.downloads.search({ id: delta.id });
+      if (!item) return finish(entry, { ok: false, error: 'File scaricato non trovato.', unavailable: false });
+      await importClaimed(entry, item);
+      return; // never offered again by Universal Import
+    }
+
     if (delta.state?.current !== 'complete') return;
+    if (!(await browser.storage.local.get(UNIVERSAL_FLAG))[UNIVERSAL_FLAG]) return;
     const [item] = await browser.downloads.search({ id: delta.id });
     if (!item || !shouldOffer(item as never, browser.runtime.id)) return;
     const name = item.filename.split(/[\\/]/).pop();
@@ -108,12 +229,14 @@ export default defineBackground(() => {
     offered.set(id, item.id);
   }
 
-  async function enableUniversal() {
-    if (!(await browser.permissions.contains({ permissions: ['downloads'] }))) return;
+  /** chrome.downloads exists only once the permission is granted. */
+  function enableDownloadListeners() {
+    if (!browser.downloads) return;
+    if (!browser.downloads.onCreated.hasListener(onDownloadCreated)) browser.downloads.onCreated.addListener(onDownloadCreated);
     if (!browser.downloads.onChanged.hasListener(onDownloadChanged)) browser.downloads.onChanged.addListener(onDownloadChanged);
   }
-  void enableUniversal();
-  browser.permissions.onAdded.addListener(() => void enableUniversal());
+  void hasDownloadsPermission().then((ok) => ok && enableDownloadListeners());
+  browser.permissions.onAdded.addListener(() => enableDownloadListeners());
 
   browser.notifications.onButtonClicked.addListener(async (notificationId, buttonIndex) => {
     const downloadId = offered.get(notificationId);

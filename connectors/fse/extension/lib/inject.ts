@@ -8,6 +8,15 @@ export interface BackgroundApi {
   importDocument(payload: BytesPayload, onLaunching?: () => void): Promise<'imported' | 'duplicate' | 'pending-confirmation' | 'queued'>;
   /** Subset of IDs already imported; null if Salutis is not reachable. */
   status(source: string, ids: string[]): Promise<string[] | null>;
+  /**
+   * Click mode: arm the extension, run `trigger` (which clicks the portal's own download button),
+   * then resolve when the downloaded file has been imported.
+   */
+  importByClick?(
+    request: { source: string; sourceDocumentId?: string; hints?: { title?: string; date?: string } },
+    trigger: () => void,
+    onLaunching?: () => void,
+  ): Promise<'imported' | 'duplicate' | 'pending-confirmation' | 'queued'>;
 }
 
 export interface InjectOptions {
@@ -32,9 +41,22 @@ export function attachToPortal(options: InjectOptions): { scan(): Promise<number
   const source = adapter.manifest.id;
   const buttons = new Map<Element, { button: ImportButton; ref: DocumentRef }>();
 
+  const hintsFor = (ref: DocumentRef) =>
+    ref.title || ref.date ? { ...(ref.title ? { title: ref.title.slice(0, 300) } : {}), ...(ref.date ? { date: ref.date } : {}) } : undefined;
+
   const onClick = async (ref: DocumentRef, button: ImportButton) => {
     button.setState('working');
     try {
+      if (adapter.manifest.downloadMode === 'click' && api.importByClick) {
+        const hints = hintsFor(ref);
+        const outcome = await api.importByClick(
+          { source, ...(ref.sourceDocumentId ? { sourceDocumentId: ref.sourceDocumentId } : {}), ...(hints ? { hints } : {}) },
+          () => adapter.triggerDownload(ref),
+          () => button.setState('launching'),
+        );
+        button.setState(outcome === 'queued' ? 'queued' : 'imported');
+        return;
+      }
       const bytes = await adapter.fetchDocument(ref, location);
       const payload: BytesPayload = {
         kind: 'bytes',
@@ -58,7 +80,9 @@ export function attachToPortal(options: InjectOptions): { scan(): Promise<number
     const refs = adapter.listDocuments(doc);
     const fresh: DocumentRef[] = [];
     for (const ref of refs) {
-      if (ref.row.hasAttribute(ROW_MARK) || ref.download.parentElement?.querySelector(BUTTON_TAG)) continue;
+      // Skip only if our button is really there: a framework (React on the FSE Lazio) may redraw a
+      // card and drop it, and then it must come back.
+      if (ref.download.nextElementSibling?.tagName.toLowerCase() === BUTTON_TAG || ref.download.parentElement?.querySelector(BUTTON_TAG)) continue;
       ref.row.setAttribute(ROW_MARK, '');
       const button = createImportButton(doc, () => void onClick(ref, button));
       ref.download.insertAdjacentElement('afterend', button.element);
@@ -101,8 +125,9 @@ export function attachToPortal(options: InjectOptions): { scan(): Promise<number
     if (found > 0) everFound = true;
   });
   // Graceful degradation: if nothing shows up after the page settles, the connector likely needs updating.
+  // Only where documents are expected: on a whole-site connector, the home page has none and that's fine.
   const settle = setTimeout(() => {
-    if (!everFound) options.onNoDocuments?.();
+    if (!everFound && adapter.expectsDocuments(location)) options.onNoDocuments?.();
   }, 8000);
 
   return {

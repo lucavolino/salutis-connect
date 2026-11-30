@@ -95,4 +95,13 @@ describe('attachToPortal', () => {
     release('queued');
     await vi.waitFor(() => expect(shadowText(first)).toBe('In coda per Salutis'));
   });
+
+  it('puts the button back if the page redraws a card without it', async () => {
+    load();
+    handle = attachToPortal({ adapter, api: { importDocument: vi.fn(), status: async () => [] }, doc: document, location });
+    await handle.scan();
+    document.querySelector('salutis-import-button')!.remove(); // what a re-render can do
+    await handle.scan();
+    expect(document.querySelectorAll('salutis-import-button')).toHaveLength(3);
+  });
 });

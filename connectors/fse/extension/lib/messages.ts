@@ -5,7 +5,11 @@ export type ToBackground =
   | { type: 'import'; payload: BytesPayload }
   | { type: 'status'; source: string; ids: string[] }
   | { type: 'connector-needs-update'; source: string }
-  | { type: 'hello' };
+  | { type: 'hello' }
+  /** Click mode, step 1: expect the next download from this tab to be this document. */
+  | { type: 'arm-download'; source: string; sourceDocumentId?: string; hints?: { title?: string; date?: string } }
+  /** Click mode, step 2 (after clicking the portal's button): wait until the download is imported. */
+  | { type: 'await-download'; token: string };
 
 export type FromBackground<T extends ToBackground['type']> = T extends 'import'
   ? { ok: true; outcome: 'imported' | 'duplicate' | 'pending-confirmation' | 'queued' } | { ok: false; error: string; unavailable: boolean }
@@ -13,7 +17,14 @@ export type FromBackground<T extends ToBackground['type']> = T extends 'import'
     ? { imported: string[] | null }
     : T extends 'hello'
       ? { reachable: boolean; hostMissing?: boolean; receiver?: { name: string; version: string } }
-      : void;
+      : T extends 'arm-download'
+        ? { ok: true; token: string } | { ok: false; reason: 'permission' }
+        : T extends 'await-download'
+          ? { ok: true; outcome: 'imported' | 'duplicate' | 'pending-confirmation' | 'queued' } | { ok: false; error: string; unavailable: boolean }
+          : void;
 
 /** Background → content script, while an import is still running. Keyed by the document hash. */
-export type ImportProgress = { type: 'import-progress'; sha256: string; stage: 'launching-receiver' };
+export type ImportProgress = { type: 'import-progress'; key: string; stage: 'launching-receiver' };
+
+/** storage.local key: "ask to import every downloaded PDF" (Universal Import), separate from the downloads permission. */
+export const UNIVERSAL_FLAG = 'universalEnabled';

@@ -17,6 +17,10 @@ export interface PortalAdapter {
   readonly manifest: PortalConnectorManifest;
   /** True if this page belongs to the portal. */
   detect(location: Location | URL): boolean;
+  /** True if this page should show documents (see manifest.documentsPage). */
+  expectsDocuments(location: Location | URL): boolean;
+  /** downloadMode 'click': press the portal's own download button, so the portal downloads the file. */
+  triggerDownload(ref: DocumentRef): void;
   /** Document rows currently in the page. Empty if selectors find nothing. */
   listDocuments(root: ParentNode): DocumentRef[];
   /** Downloads the PDF with the browser's existing session (same-origin only). */
@@ -61,6 +65,13 @@ export function createSelectorAdapter(manifest: PortalConnectorManifest): Portal
       const url = new URL(location.href);
       return manifest.match.some((p) => matchesPattern(p, url));
     },
+    expectsDocuments(location) {
+      const url = new URL(location.href);
+      return (manifest.documentsPage ?? manifest.match).some((p) => matchesPattern(p, url));
+    },
+    triggerDownload(ref) {
+      (ref.download as HTMLElement).click();
+    },
     listDocuments(root) {
       if (!selectors) return [];
       const refs: DocumentRef[] = [];
@@ -68,7 +79,12 @@ export function createSelectorAdapter(manifest: PortalConnectorManifest): Portal
         const download = row.querySelector(selectors.downloadButton);
         if (!download) continue;
         const idAttr = selectors.documentIdAttribute;
-        const id = idAttr ? (download.getAttribute(idAttr) ?? row.getAttribute(idAttr)) : null;
+        let id = idAttr ? (download.getAttribute(idAttr) ?? row.getAttribute(idAttr)) : null;
+        if (!id && selectors.documentId) {
+          const raw = row.querySelector(selectors.documentId.selector)?.getAttribute(selectors.documentId.attribute) ?? null;
+          id = raw && selectors.documentId.pattern ? (new RegExp(selectors.documentId.pattern).exec(raw)?.[1] ?? null) : raw;
+          if (id) id = id.slice(0, 200);
+        }
         const href = download.getAttribute('href');
         refs.push({
           row,

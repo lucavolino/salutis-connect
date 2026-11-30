@@ -23,6 +23,30 @@ const PortalSelectors = z
     date: Selector.optional(),
     /** Attribute on the row or download element that holds the portal's document ID. */
     documentIdAttribute: z.string().regex(/^[a-z][a-z0-9-]*$/).optional(),
+    /**
+     * Alternative: read the ID from an attribute of an element inside the row,
+     * optionally through a regular expression whose first group is the ID
+     * (e.g. the last segment of the link to the document's detail page).
+     */
+    documentId: z
+      .object({
+        selector: Selector,
+        attribute: z.string().regex(/^[a-z][a-z0-9-]*$/),
+        pattern: z
+          .string()
+          .max(200)
+          .refine((p) => {
+            try {
+              new RegExp(p);
+              return true;
+            } catch {
+              return false;
+            }
+          }, 'pattern must be a valid regular expression')
+          .optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -47,6 +71,18 @@ export const PortalConnectorManifest = z
     selectors: PortalSelectors.nullable(),
     /** Date format used by the portal, to turn `date` into ISO. */
     dateFormat: z.enum(['dd/mm/yyyy', 'yyyy-mm-dd']).default('dd/mm/yyyy'),
+    /**
+     * How the PDF is obtained.
+     * - fetch: the download element is a link; the content script fetches it (same-origin, browser session).
+     * - click: the download is done by the portal's own JavaScript; the extension clicks the portal's
+     *   button and imports the file the browser downloads (needs the `downloads` permission).
+     */
+    downloadMode: z.enum(['fetch', 'click']).default('fetch'),
+    /**
+     * Pages where the document list is expected, when `match` covers a whole site (single-page apps).
+     * Used only to tell "no documents here" apart from "the connector needs updating".
+     */
+    documentsPage: z.array(MatchPattern).optional(),
   })
   .strict()
   .superRefine((m, ctx) => {

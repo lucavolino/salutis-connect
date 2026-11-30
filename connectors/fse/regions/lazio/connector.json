@@ -1,13 +1,21 @@
 {
   "id": "fse-lazio",
   "name": "Fascicolo Sanitario Elettronico — Lazio",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "kind": "portal",
   "region": "lazio",
-  "status": "planned",
+  "status": "experimental",
   "lastVerified": null,
-  "match": [],
-  "selectors": null,
+  "match": ["https://salutelazio.it/*", "https://www.salutelazio.it/*"],
+  "documentsPage": ["https://salutelazio.it/*/my-area/*", "https://www.salutelazio.it/*/my-area/*"],
+  "downloadMode": "click",
+  "selectors": {
+    "documentRow": ".document-grid .documents-card",
+    "downloadButton": ".ui-document-download-row",
+    "title": "h3 a",
+    "date": ".ui-document-header",
+    "documentId": { "selector": "h3 a[href]", "attribute": "href", "pattern": "/([^/?#]+)/?(?:[?#].*)?$" }
+  },
   "dateFormat": "dd/mm/yyyy",
-  "notes": "MVP region. Portal domain and selectors are defined in phase 0 with a real test account, after checking the portal's terms of use."
+  "notes": "Built from a compatibility report of the 'Tutti i documenti' page (2026-11-30). The portal downloads through JavaScript, so the extension clicks the portal's own 'Scarica' and imports the downloaded file."
 }

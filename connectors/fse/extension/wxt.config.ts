@@ -50,9 +50,10 @@ export default defineConfig({
     name: 'Salutis for FSE',
     description: 'Importa i documenti del Fascicolo Sanitario Elettronico in Salutis, sul tuo computer.',
     default_locale: 'it',
-    permissions: ['nativeMessaging', 'scripting', 'storage', 'notifications', 'activeTab'],
-    // Universal Import: requested only when the user turns it on.
-    optional_permissions: ['downloads'],
+    permissions: ['nativeMessaging', 'scripting', 'storage', 'notifications', 'activeTab', ...(e2e ? ['downloads'] : [])],
+    // Downloads: requested when the user turns on Universal Import or first imports from a
+    // click-mode portal. E2E builds grant it up front, since a test cannot click "Allow".
+    ...(e2e ? {} : { optional_permissions: ['downloads'] }),
     host_permissions: portalHostPermissions(),
     minimum_chrome_version: '116',
   },

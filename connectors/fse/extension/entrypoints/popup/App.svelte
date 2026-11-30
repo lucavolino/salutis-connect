@@ -2,6 +2,7 @@
   import { light } from '@salutis-connect/ui';
   import type { CompatibilityReport } from '@salutis-connect/security';
   import { activePortals, manifests } from '../../lib/connectors';
+  import { UNIVERSAL_FLAG } from '../../lib/messages';
 
   let salutis = $state<{ reachable: boolean; hostMissing?: boolean; receiver?: { name: string; version: string } } | null>(null);
   let universal = $state(false);
@@ -13,7 +14,9 @@
 
   $effect(() => {
     browser.runtime.sendMessage({ type: 'hello' }).then((r) => (salutis = r)).catch(() => (salutis = { reachable: false }));
-    browser.permissions.contains({ permissions: ['downloads'] }).then((v) => (universal = v));
+    Promise.all([browser.permissions.contains({ permissions: ['downloads'] }), browser.storage.local.get(UNIVERSAL_FLAG)]).then(
+      ([granted, stored]) => (universal = granted && Boolean(stored[UNIVERSAL_FLAG])),
+    );
     const onMessage = (msg: { type?: string; report?: CompatibilityReport }) => {
       if (msg?.type === 'compat-report' && msg.report) report = msg.report;
     };
@@ -21,12 +24,16 @@
     return () => browser.runtime.onMessage.removeListener(onMessage);
   });
 
+  // The permission is shared with click-mode connectors (FSE Lazio), so turning this off only
+  // stops the question; it does not revoke the permission those connectors need.
   async function toggleUniversal() {
     if (universal) {
-      await browser.permissions.remove({ permissions: ['downloads'] });
+      await browser.storage.local.set({ [UNIVERSAL_FLAG]: false });
       universal = false;
     } else {
-      universal = await browser.permissions.request({ permissions: ['downloads'] });
+      const granted = await browser.permissions.request({ permissions: ['downloads'] });
+      if (granted) await browser.storage.local.set({ [UNIVERSAL_FLAG]: true });
+      universal = granted;
     }
   }
 

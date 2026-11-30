@@ -31,7 +31,7 @@ Generated from the connector manifests (`pnpm compat:table`); do not edit by han
 <!-- compat-table:start -->
 | Connector | Type | Status | Last verified |
 |---|---|---|---|
-| Fascicolo Sanitario Elettronico — Lazio | Portal | Planned | — |
+| Fascicolo Sanitario Elettronico — Lazio | Portal | Experimental | — |
 | Local Folders | Folder | Experimental | — |
 <!-- compat-table:end -->
 

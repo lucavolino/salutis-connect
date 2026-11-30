@@ -15,7 +15,7 @@ export default defineConfig({
     ],
   },
   test: {
-    include: ['packages/*/src/**/*.test.ts', 'connectors/**/src/**/*.test.ts', 'connectors/**/lib/**/*.test.ts', 'scripts/**/*.test.ts'],
+    include: ['packages/*/src/**/*.test.ts', 'connectors/**/src/**/*.test.ts', 'connectors/**/lib/**/*.test.ts', 'connectors/fse/regions/**/*.test.ts', 'scripts/**/*.test.ts'],
     exclude: ['**/node_modules/**', '**/dist/**', '**/.output/**'],
   },
 });
