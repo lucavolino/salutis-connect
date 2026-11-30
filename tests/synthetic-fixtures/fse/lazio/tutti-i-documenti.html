@@ -95,8 +95,12 @@
     a.href = URL.createObjectURL(blob);
     a.download = id + '.pdf';
     document.body.appendChild(a);
-    a.click();
-    a.remove();
+    // As on the real portal, the save runs a moment later and the URL is revoked right after.
+    setTimeout(() => {
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 0);
+    }, 0);
   });
 </script>
 </body></html>

@@ -55,15 +55,18 @@ test.beforeAll(async () => {
     path.join(userDataDir, 'NativeMessagingHosts', 'app.salutis.connect.json'),
     JSON.stringify({ name: 'app.salutis.connect', description: 'e2e', path: wrapper, type: 'stdio', allowed_origins: [`chrome-extension://${extensionId}/`] }),
   );
+  // The real portal's policy: the page may connect only to itself and https: — no blob:, no data:.
+  const csp = { 'content-security-policy': "connect-src 'self' https:" };
   await context.route('https://salutelazio.it/**', (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname === '/it/my-area/tutti-i-documenti') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: page });
+    if (url.pathname === '/it/my-area/tutti-i-documenti') return route.fulfill({ contentType: 'text/html; charset=utf-8', headers: csp, body: page });
     const m = url.pathname.match(/^\/it\/api-sintetica\/documenti\/(SYN-LZ-\d+)$/);
     if (m) return route.fulfill({ contentType: 'application/pdf', body: makePdf([`Documento sintetico ${m[1]}`]) });
     // A portal that saves through a real download (Content-Disposition), which cannot be taken from the page.
     if (url.pathname === '/it/my-area/variante-download') {
       return route.fulfill({
         contentType: 'text/html; charset=utf-8',
+        headers: csp,
         body: page.replaceAll('SYN-LZ-', 'SYN-DL-').replace(/<script>[\s\S]*<\/script>/, `<script>
           document.addEventListener('click', (e) => {
             const row = e.target.closest('.ui-document-download-row');
@@ -74,7 +77,7 @@ test.beforeAll(async () => {
     const dl = url.pathname.match(/^\/it\/api-sintetica\/allegato\/(SYN-DL-\d+)$/);
     if (dl) return route.fulfill({ contentType: 'application/pdf', headers: { 'content-disposition': `attachment; filename="${dl[1]}.pdf"` }, body: makePdf([`Documento sintetico ${dl[1]}`]) });
     // A "filtered" view with other documents, for "Importa tutti".
-    if (url.pathname === '/it/my-area/referti') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: page.replaceAll('SYN-LZ-', 'SYN-BK-') });
+    if (url.pathname === '/it/my-area/referti') return route.fulfill({ contentType: 'text/html; charset=utf-8', headers: csp, body: page.replaceAll('SYN-LZ-', 'SYN-BK-') });
     const bk = url.pathname.match(/^\/it\/api-sintetica\/documenti\/(SYN-BK-\d+)$/);
     if (bk) return route.fulfill({ contentType: 'application/pdf', body: makePdf([`Documento sintetico ${bk[1]}`]) });
     if (url.pathname === '/it') return route.fulfill({ contentType: 'text/html', body: '<html><body><h1>Home sintetica</h1></body></html>' });

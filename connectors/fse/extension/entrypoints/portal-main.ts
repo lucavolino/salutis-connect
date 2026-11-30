@@ -21,8 +21,35 @@ export default defineUnlistedScript(() => {
     armed = { nonce: String(event.data.nonce), until: Date.now() + Math.min(Number(event.data.ms) || 0, 10_000) };
   });
 
-  /** Takes the file at `href` if we are armed and it is the portal's own (blob: or same origin). */
-  function capture(href: string, name: string): boolean {
+  // Files the portal builds in the page (URL.createObjectURL) while we are armed. They are read
+  // straight from the Blob: portals often forbid connecting to blob: in their security policy
+  // (FSE Lazio: connect-src 'self' https:), so fetch() would be refused.
+  const blobs = new Map<string, Blob>();
+  const originalCreate = URL.createObjectURL;
+  URL.createObjectURL = function (obj: Blob | MediaSource) {
+    const url = originalCreate.call(URL, obj);
+    if (obj instanceof Blob && armed && Date.now() <= armed.until) {
+      blobs.set(url, obj);
+      setTimeout(() => blobs.delete(url), 30_000);
+    }
+    return url;
+  };
+
+  /** Bytes of a data: URL, decoded here (the policy usually forbids fetching data: too). */
+  function dataUrlBlob(href: string): Blob | null {
+    const m = href.match(/^data:([^,]*?)(;base64)?,(.*)$/s);
+    if (!m) return null;
+    const text = m[2] ? atob(m[3]) : decodeURIComponent(m[3]);
+    return new Blob([Uint8Array.from(text, (c) => c.charCodeAt(0))]);
+  }
+
+  /**
+   * Takes the file at `href` if we are armed and we can surely read it: a Blob the portal made,
+   * a data: URL, or a same-origin address (allowed by any policy). Anything else is left to the
+   * portal, so it becomes a normal download and the extension follows it from there.
+   * `fallback` lets the original save happen if reading fails after all.
+   */
+  function capture(href: string, name: string, fallback: () => void): boolean {
     if (!armed || Date.now() > armed.until) return false;
     let url: URL;
     try {
@@ -30,38 +57,56 @@ export default defineUnlistedScript(() => {
     } catch {
       return false;
     }
-    if (url.protocol !== 'blob:' && url.origin !== location.origin) return false;
+    let read: Promise<ArrayBuffer>;
+    if (url.protocol === 'blob:') {
+      const blob = blobs.get(url.href);
+      if (!blob) return false;
+      read = blob.arrayBuffer();
+    } else if (url.protocol === 'data:') {
+      const blob = dataUrlBlob(url.href);
+      if (!blob) return false;
+      read = blob.arrayBuffer();
+    } else if (url.origin === location.origin) {
+      read = fetch(url.href, { credentials: 'include' }).then((response) => {
+        if (!response.ok) throw new Error(String(response.status));
+        return response.arrayBuffer();
+      });
+    } else {
+      return false;
+    }
     const { nonce } = armed;
     armed = null;
-    fetch(url.href, { credentials: 'include' })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(String(response.status));
-        const buffer = await response.arrayBuffer();
-        window.postMessage({ [TAG]: 'captured', nonce, name, buffer }, location.origin, [buffer]);
-      })
-      .catch(() => window.postMessage({ [TAG]: 'capture-failed', nonce }, location.origin));
+    read
+      .then((buffer) => window.postMessage({ [TAG]: 'captured', nonce, name, buffer }, location.origin, [buffer]))
+      .catch(() => {
+        // Let the portal save it as it would have: the extension follows the download instead.
+        window.postMessage({ [TAG]: 'capture-failed', nonce }, location.origin);
+        try {
+          fallback();
+        } catch {}
+      });
     return true;
   }
 
-  const isSaveLink = (a: HTMLAnchorElement) => a.hasAttribute('download') || a.href.startsWith('blob:');
+  const isSaveLink = (a: HTMLAnchorElement) => a.hasAttribute('download') || a.href.startsWith('blob:') || a.href.startsWith('data:');
 
   const originalClick = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
-    if (isSaveLink(this) && capture(this.href, this.download)) return;
+    if (isSaveLink(this) && capture(this.href, this.download, () => originalClick.call(this))) return;
     return originalClick.call(this);
   };
 
   // Libraries such as FileSaver dispatch a synthetic click instead of calling click().
   const originalDispatch = EventTarget.prototype.dispatchEvent;
   EventTarget.prototype.dispatchEvent = function (this: EventTarget, event: Event) {
-    if (event.type === 'click' && this instanceof HTMLAnchorElement && isSaveLink(this) && capture(this.href, this.download)) return false;
+    if (event.type === 'click' && this instanceof HTMLAnchorElement && isSaveLink(this) && capture(this.href, this.download, () => originalDispatch.call(this, event))) return false;
     return originalDispatch.call(this, event);
   };
 
   const originalOpen = window.open;
   window.open = function (this: Window, ...args: Parameters<typeof window.open>) {
     const [target] = args;
-    if (target && capture(String(target), '')) return null;
+    if (target && capture(String(target), '', () => originalOpen.apply(this, args))) return null;
     return originalOpen.apply(this, args);
   } as typeof window.open;
 });
