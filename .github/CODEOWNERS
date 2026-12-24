@@ -1,7 +1,7 @@
 # Default
 *                                   @lucavolino
 
-# Security-sensitive: two reviews required (branch protection), one from a security maintainer.
+# Security-sensitive: two reviews as soon as there is a second maintainer (see SECURITY.md).
 /packages/security/                 @lucavolino
 /packages/native-bridge/            @lucavolino
 /packages/core/src/payload.ts       @lucavolino

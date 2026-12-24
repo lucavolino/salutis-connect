@@ -28,8 +28,9 @@ Never include real health documents, credentials or pages saved from a real port
 
 ## Review rules
 
-- Every connector change needs a maintainer review.
-- Changes to `packages/security`, `packages/native-bridge`, the extension's permissions, or the payload/protocol schemas need two reviews, one from a security maintainer (see `.github/CODEOWNERS`).
+- `main` is protected: every change goes through a pull request and must pass CI. Nobody can force-push or delete the branch.
+- Every contribution is reviewed by a maintainer before it is merged.
+- The project has one maintainer today, so changes to `packages/security`, `packages/native-bridge`, the extension's permissions, or the payload/protocol schemas (see `.github/CODEOWNERS`) do not get a second review yet. They will need two, one from a security maintainer, as soon as a second maintainer joins. If you would like to help with this, open an issue.
 
 ## Before publishing to a browser store
 

@@ -4,12 +4,13 @@ First regional connector (MVP). Status: **experimental**. The selectors come fro
 
 ## Still open
 
-- [ ] Terms of use of the FSE Lazio portal checked with respect to DOM integration; outcome written in `docs/compatibility/lazio.md`.
+- [ ] Open points on the portal's terms of use settled (see [docs/compatibility/lazio.md](../../../../docs/compatibility/lazio.md)).
 - [ ] A real, long-lived test account available for the whole of phase 1.
 - [ ] Imports confirmed on the real portal; then set `lastVerified` and run `pnpm compat:table`.
 
 ## Done
 
+- [x] Public terms of use of the portal read; outcome in `docs/compatibility/lazio.md`.
 - [x] Portal domains in `match` (exact hosts, https, no wildcards).
 - [x] Synthetic fixture in `tests/synthetic-fixtures/fse/lazio/` (invented data only), with unit and end-to-end tests.
 

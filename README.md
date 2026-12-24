@@ -74,6 +74,10 @@ Load the extension in Chrome from `connectors/fse/extension/.output/chrome-mv3` 
 
 The hardest part of this project is that nobody has an account on every regional portal. If yours is not supported, you can help without writing code: generate a compatibility report from the extension and open an issue. See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/writing-a-connector.md](docs/writing-a-connector.md).
 
+## Independence
+
+Salutis Connect is an independent project. It is not affiliated with, sponsored or approved by any Italian Region, the Ministry of Health or any healthcare provider.
+
 ## License
 
 [Mozilla Public License 2.0](LICENSE). The license does not cover the Salutis name and logo.
