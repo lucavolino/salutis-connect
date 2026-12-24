@@ -10,7 +10,7 @@ Salutis Connect is an open source framework that imports your health documents f
 
 It finds, downloads and delivers files. It does not read, classify or store their medical content; that is the job of the receiving app. [Salutis](https://salutis.app) is the first app that receives documents from Connect, and the protocol is open so others can too.
 
-> **Status: early development (phase 1, MVP).** The first regional connector, FSE Lazio, is planned and not usable yet. Universal Import and Local Folders work end to end in tests.
+> **Status: early development (phase 1, MVP).** The first regional connector, FSE Lazio, is experimental: it is tested against a synthetic copy of the portal's structure and still needs confirmation from people with a real account. Universal Import and Local Folders work end to end in tests. The extension is not on the Chrome Web Store yet.
 
 ## What's inside
 

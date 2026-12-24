@@ -39,7 +39,8 @@ export default defineUnlistedScript(() => {
   function dataUrlBlob(href: string): Blob | null {
     const m = href.match(/^data:([^,]*?)(;base64)?,(.*)$/s);
     if (!m) return null;
-    const text = m[2] ? atob(m[3]) : decodeURIComponent(m[3]);
+    const body = m[3] ?? '';
+    const text = m[2] ? atob(body) : decodeURIComponent(body);
     return new Blob([Uint8Array.from(text, (c) => c.charCodeAt(0))]);
   }
 

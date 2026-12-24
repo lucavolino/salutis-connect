@@ -1,20 +1,16 @@
 # FSE Lazio
 
-First regional connector (MVP). Status: **planned**.
+First regional connector (MVP). Status: **experimental**. The selectors come from a compatibility report of the "Tutti i documenti" page (2026-11-30).
 
-## Before writing selectors (phase 0)
+## Still open
 
 - [ ] Terms of use of the FSE Lazio portal checked with respect to DOM integration; outcome written in `docs/compatibility/lazio.md`.
 - [ ] A real, long-lived test account available for the whole of phase 1.
-- [ ] Portal domain(s) confirmed; added to `match` in `connector.json` (exact hosts, https, no wildcards).
-- [ ] A compatibility report generated on the document list page and reviewed by the account holder.
-- [ ] A synthetic fixture built from that report in `tests/synthetic-fixtures/fse/lazio/` (invented data only).
+- [ ] Imports confirmed on the real portal; then set `lastVerified` and run `pnpm compat:table`.
 
-## Then
+## Done
 
-1. Fill `selectors` from the report.
-2. Set `status` to `experimental` and `version` to `0.1.0`.
-3. Write tests against the synthetic fixture (see `packages/sdk/src/sdk.test.ts` for the pattern).
-4. Verify on the real portal; set `lastVerified`.
+- [x] Portal domains in `match` (exact hosts, https, no wildcards).
+- [x] Synthetic fixture in `tests/synthetic-fixtures/fse/lazio/` (invented data only), with unit and end-to-end tests.
 
 Never commit pages saved from the real portal. `*.real.html` is git-ignored for local work.
