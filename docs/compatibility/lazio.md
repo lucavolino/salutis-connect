@@ -10,7 +10,7 @@ Checked on 2026-12-24 by reading the public pages of `salutelazio.it`. This is a
 
 | Section | What it says, in short | What Connect does |
 |---|---|---|
-| C. Restrictions | Personal, non-commercial use. No copying, distributing or creating material derived from the portal's information or services. | Saves the user's own documents to the user's own computer. Nothing is shared or republished. |
+| C. Restrictions | Personal, non-commercial use. No copying, distributing or creating material derived from the portal's information or services. | Saves the user's own documents to the user's own computer. Nothing is shared or republished. Connect and Salutis, the receiving app, are free. Another receiving app that charges its users needs its own check. |
 | D. Accounts | Credentials are personal; never use someone else's account. | Never reads credentials, never runs on login pages. |
 | F. Prohibited uses | Do not overload the portal, access it without authorisation, or obtain material through means it does not intentionally provide. | Clicks the portal's own "Scarica" button when the user asks. "Importa tutti" goes one document at a time, only for the page on screen. No private APIs, no background visits. |
 | H. Copyright | Contents may be viewed, downloaded and printed for personal use. The Region's name and logo must not suggest affiliation. | The project states that it is independent. It uses no logo of the Region. |
@@ -19,7 +19,6 @@ Checked on 2026-12-24 by reading the public pages of `salutelazio.it`. This is a
 
 ## Open points
 
-- [ ] "Non-commercial use" when the receiving app is a commercial product, even though Connect is free and the user acts for personal purposes.
 - [ ] The wide wording of section C ("creating material derived from" the service).
 - [ ] Any further terms shown only after login. The Note legali say that single services may add their own, and those pages were not checked.
 - [ ] A written answer from the Region, or advice from a lawyer, before publishing on a browser store.
